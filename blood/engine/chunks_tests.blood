@@ -1,0 +1,45 @@
+namespace reading_engine
+
+/// Five words in two sentences: three words, then two.
+priv fn two_sentences() -> [Word; 5] {
+    let words = [Word { start: 0, end: 0, sentence_start: 0, pause: 0 }; 5]
+    words[0].sentence_start = 1
+    words[3].sentence_start = 1
+    words
+}
+
+priv fn empty_chunks() -> [Chunk; 5] {
+    [Chunk { first_word: 9, last_word: 9 }; 5]
+}
+
+test "no words make no chunks" {
+    let words: [Word] = []
+    let chunks = empty_chunks()
+    assert build_chunks(words, 2, mut chunks) == 0
+}
+
+test "the last chunk of a sentence can be shorter" {
+    let words = two_sentences()
+    let chunks = empty_chunks()
+    assert build_chunks(words[0..3], 2, mut chunks) == 2
+    assert chunks[0].first_word == 0
+    assert chunks[0].last_word == 1
+    assert chunks[1].first_word == 2
+    assert chunks[1].last_word == 2
+}
+
+test "a chunk never crosses into the next sentence" {
+    let words = two_sentences()
+    let chunks = empty_chunks()
+    assert build_chunks(words, 2, mut chunks) == 3
+    assert chunks[1].last_word == 2
+    assert chunks[2].first_word == 3
+    assert chunks[2].last_word == 4
+}
+
+test "one word per flash makes one chunk per word" {
+    let words = two_sentences()
+    let chunks = empty_chunks()
+    assert build_chunks(words, 1, mut chunks) == 5
+    assert chunks[4].first_word == 4
+}

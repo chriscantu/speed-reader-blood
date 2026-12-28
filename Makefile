@@ -38,7 +38,8 @@ test-regression-blood:
 	$(SAFARI_TESTS)
 
 # Original test files whose module is ported. Add one as each module moves to Blood.
-BLOOD_PORTED_TESTS = tests/js/focus-point.test.js tests/js/word-processor.test.js
+BLOOD_PORTED_TESTS = tests/js/focus-point.test.js tests/js/word-processor.test.js \
+	tests/js/chunk-builder.test.js
 
 build-blood-engine:
 	cd blood/engine && blood build reading_engine --target wasm32-unknown-unknown --emit cdylib -o ../web/engine.wasm

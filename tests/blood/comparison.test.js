@@ -4,8 +4,10 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import * as originalFocus from '../../SpeedReader/SpeedReaderExtension/Resources/rsvp/focus-point.js';
 import * as originalWords from '../../SpeedReader/SpeedReaderExtension/Resources/rsvp/word-processor.js';
+import * as originalChunks from '../../SpeedReader/SpeedReaderExtension/Resources/rsvp/chunk-builder.js';
 import * as bloodFocus from '../../blood/web/focus-point.js';
 import * as bloodWords from '../../blood/web/word-processor.js';
+import * as bloodChunks from '../../blood/web/chunk-builder.js';
 
 const SEED = 494;
 const LETTERS = [...'abcdefghijklmnopqrstuvwxyzABCXYZ0123456789'];
@@ -78,6 +80,21 @@ describe('words', () => {
   it('converts every speed to the same delay', () => {
     for (let wpm = 0; wpm <= 1_000; wpm++) {
       assertSame(bloodWords.wpmToDelay(wpm), originalWords.wpmToDelay(wpm), wpm);
+    }
+  });
+});
+
+describe('chunks', () => {
+  it('groups the words of 2,000 random texts the same way', () => {
+    const random = createRandom(SEED);
+    for (let i = 0; i < 2_000; i++) {
+      const text = randomText(random, TEXT_PARTS, 200);
+      const words = originalWords.processText(text);
+      for (const chunkSize of [1, 2, 3]) {
+        const chunks = bloodChunks.buildChunks(words, chunkSize);
+        assertSame(chunks, originalChunks.buildChunks(words, chunkSize), { text, chunkSize });
+        if (chunks.length > 0) assert.strictEqual(chunks[0].words[0], words[0]);
+      }
     }
   });
 });

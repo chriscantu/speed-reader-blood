@@ -2,7 +2,7 @@
 import { engine, allocate, release, withText } from './engine-loader.js';
 
 export const WORD_BYTES = 16;
-const WORD_FIELDS = 4;
+export const WORD_FIELDS = 4;
 
 // Every word but the last is followed by a space, so this always has room.
 export const maxWordCount = (text) => Math.ceil(text.length / 2);
