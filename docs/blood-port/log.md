@@ -120,6 +120,25 @@ under 100 ms.
 
 The WebAssembly file is 13 KB. Why Blood is slower wasn't profiled.
 
+## App window (stage 2)
+
+The Swift tests can't run against Blood, so they were translated, which is weaker evidence.
+[converted-swift-tests.md](converted-swift-tests.md) says where each one went.
+
+| Piece | Swift tests translated | New tests | Compile-and-fix rounds | Test-and-fix rounds | User interventions | Blood problems | AI problems |
+|---|---|---|---|---|---|---|---|
+| Settings storage | 47 of 62 | 5 | 4 | 0 | 0 | B10, B11 | None |
+| Onboarding rules | 24 of 25 | 2 | 1, a function the tests couldn't see | 0 | 0 | None | None |
+
+**Build times**, in seconds, median of 3. They include Blood's UI library, which the engine doesn't use.
+
+| Piece | Build, empty cache | Build, change |
+|---|---|---|
+| Settings storage | 4.25 | 1.00 |
+
+**Do the tests notice mistakes?** Four rules in settings storage were broken on purpose: the top speed, a
+saved font name, deleting the old theme, and checking a number's type. Every break was caught.
+
 ## Blood problems
 
 | # | Problem | Effect |
@@ -133,6 +152,8 @@ The WebAssembly file is 13 KB. Why Blood is slower wasn't profiled.
 | B7 | Blood's Objective-C package has no public way to hand a newly allocated object to its `init` method. The declaration that looks right is refused only when building. | Worked around with a plain handle that has no owner check |
 | B8 | A Blood workspace refuses linked folders, so an app outside the UI library's folder has to be copied in before each build. | One extra setup script |
 | B9 | Blood's offscreen picture demo exits with code 2 in the AI's sandbox. The cause isn't confirmed; the sandbox may block graphics. | The AI can't see the window, so the user takes the screenshots |
+| B10 | Putting Blood's memory arena in a group of services gave the error "unsupported construct: provide", with no hint about which service was wrong. | One extra round, and a guess |
+| B11 | A type that can be copied can't hold one of the Objective-C package's object handles, so the settings store uses a plain handle that the compiler can't check after it's closed. | One extra round |
 
 ## AI problems
 

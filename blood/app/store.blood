@@ -75,7 +75,7 @@ pub fn erase(store: Store, suite: std.ffi.CStr) needs { Cocoa, objc.AutoreleaseP
 }
 
 /// `None` if nothing is saved or the value isn't a number.
-priv fn Store.number(store: Store, key: std.ffi.CStr) -> Option<f64> needs { Cocoa, objc.AutoreleasePool } {
+pub fn Store.number(store: Store, key: std.ffi.CStr) -> Option<f64> needs { Cocoa, objc.AutoreleasePool } {
     with_string(key) { k =>
         match Cocoa.object(store, k) {
             .Some(value) => {
