@@ -66,3 +66,9 @@ The user chose not to fix these in the Blood version, because the reader is made
 | # | Check | Result |
 |---|---|---|
 | 15 | In a short window, put the focus on the speed slider and press fn+↓. The page scrolls and the speed doesn't change | Passed |
+
+## After the window loop was split up
+
+| # | Check | Result |
+|---|---|---|
+| 16 | The Safari button, "Done" then "Skip", the preview font, fn+↓ in a short window, and Command-Q all work as before | Passed |
