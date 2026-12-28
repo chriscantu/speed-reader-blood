@@ -42,6 +42,7 @@ in the AI's sandbox (B4).
 | Focus letter as WebAssembly | Matched the JavaScript on 20,006 words. Original tests not run. | 1 | 0 | B1 |
 | Sample settings window | 1 new test passed | 0 | 0 | B2, B3, B4 |
 | Passing records between JavaScript and Blood | Ran as expected. No tests | 0 | 0 | None |
+| Settings shared with the extension | 1 new test passed. Sharing with Safari: waiting for the user | 3 | 0 | B6, B7 |
 
 The user ran one planned check: both prototypes worked in Safari on wikipedia.org and github.com.
 
@@ -127,6 +128,8 @@ The WebAssembly file is 13 KB. Why Blood is slower wasn't profiled.
 | B3 | No support found in the macOS UI code for the system text size, contrast or reduced-motion settings. | Accessibility loss |
 | B4 | The package downloader needs a private folder in `/tmp`, and no setting was found that moves it. | Blocked in the AI's sandbox; the source was fetched with Git instead |
 | B5 | A helper function can't call an exported function, even in the same package. Shared code has to move into a plain function that both call. | One extra round, and two small extra functions in the engine |
+| B6 | `blood check` accepted code that `blood test` and `blood build` refused, because an owned object wasn't used up on every path. Same kind of gap as B1. | Two extra rounds |
+| B7 | Blood's Objective-C package has no public way to hand a newly allocated object to its `init` method. The declaration that looks right is refused only when building. | Worked around with a plain handle that has no owner check |
 
 ## AI problems
 
