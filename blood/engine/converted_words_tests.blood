@@ -1,0 +1,126 @@
+/// Converted from tests/js/word-processor.test.js. See docs/blood-port/converted-tests.md.
+namespace reading_engine
+
+test "processText: splits text into words on whitespace" {
+    assert all_words("hello world") == "hello|world"
+}
+
+test "processText: handles multiple spaces between words" {
+    assert all_words("hello   world") == "hello|world"
+}
+
+test "processText: preserves punctuation attached to words" {
+    assert all_words("Hello, world.") == "Hello,|world."
+}
+
+test "processText: returns empty array for empty string" {
+    assert open_article("").words.len() == 0
+}
+
+test "processText: returns empty array for whitespace-only string" {
+    assert open_article("   ").words.len() == 0
+}
+
+test "processText: tracks sentence boundaries at periods" {
+    assert sentence_starts("First sentence. Second sentence.") == "First|Second"
+}
+
+test "processText: tracks sentence boundaries at question marks" {
+    assert sentence_starts("Is this right? Yes it is.") == "Is|Yes"
+}
+
+test "processText: tracks sentence boundaries at exclamation marks" {
+    assert sentence_starts("Wow! That is great.") == "Wow!|That"
+}
+
+test "processText: detects sentence boundary when period is followed by brackets" {
+    assert sentence_starts("increase retention.[10][11][2] There are three types") == "increase|There"
+}
+
+test "processText: detects sentence boundary when period is followed by closing paren" {
+    assert sentence_starts("(see footnote.) The next") == "(see|The"
+}
+
+test "processText: detects sentence boundary when period is followed by quotes" {
+    assert sentence_starts("she said.\" He left.") == "she|He"
+}
+
+test "processText: does not false-positive on abbreviations with brackets" {
+    assert sentence_starts("Dr.[Smith] gave") == "Dr.[Smith]|gave"
+}
+
+test "processText: does not detect sentence boundary on bare brackets without punctuation" {
+    assert sentence_starts("see [10] for details") == "see"
+}
+
+test "processText: detects sentence boundary with mixed bracket and quote trailing" {
+    assert sentence_starts("retention.[10]\" The next") == "retention.[10]\"|The"
+}
+
+test "calculateDelay: returns base delay for words without punctuation" {
+    assert word_delay(units("hello"), 240.0) == 240.0
+}
+
+test "calculateDelay: returns 1.5x delay for words ending with period" {
+    assert word_delay(units("hello."), 240.0) == 360.0
+}
+
+test "calculateDelay: returns 1.2x delay for words ending with comma" {
+    assert word_delay(units("hello,"), 240.0) == 288.0
+}
+
+test "calculateDelay: returns 1.5x delay for words ending with question mark" {
+    assert word_delay(units("why?"), 240.0) == 360.0
+}
+
+test "calculateDelay: returns 1.5x delay for words ending with exclamation mark" {
+    assert word_delay(units("wow!"), 240.0) == 360.0
+}
+
+test "calculateDelay: returns 1.2x delay for words ending with semicolon" {
+    assert word_delay(units("here;"), 240.0) == 288.0
+}
+
+test "calculateDelay: returns 1.2x delay for words ending with colon" {
+    assert word_delay(units("note:"), 240.0) == 288.0
+}
+
+test "calculateDelay: returns base delay for empty string" {
+    assert word_delay(units(""), 240.0) == 240.0
+}
+
+test "calculateDelay: returns 1.5x delay for period followed by brackets" {
+    assert word_delay(units("retention.[10]"), 240.0) == 360.0
+}
+
+test "calculateDelay: returns 1.5x delay for question mark followed by closing quote" {
+    assert word_delay(units("right?\""), 240.0) == 360.0
+}
+
+test "calculateDelay: returns 1.5x delay for exclamation followed by closing paren" {
+    assert word_delay(units("wow!)"), 240.0) == 360.0
+}
+
+test "calculateDelay: returns 1.2x delay for mid-word period followed by comma (e.g.)" {
+    assert word_delay(units("e.g.,"), 240.0) == 288.0
+}
+
+test "calculateDelay: returns 1.2x delay for mid-word periods followed by colon (U.S.:)" {
+    assert word_delay(units("U.S.:"), 240.0) == 288.0
+}
+
+test "calculateDelay: returns base delay for bare brackets without punctuation" {
+    assert word_delay(units("[10]"), 240.0) == 240.0
+}
+
+test "wpmToDelay: converts 250 WPM to 240ms" {
+    assert wpm_to_delay(250.0) == 240.0
+}
+
+test "wpmToDelay: converts 100 WPM to 600ms" {
+    assert wpm_to_delay(100.0) == 600.0
+}
+
+test "wpmToDelay: converts 600 WPM to 100ms" {
+    assert wpm_to_delay(600.0) == 100.0
+}

@@ -9,8 +9,7 @@ pub struct Chunk {
 
 /// Groups words into flashes of up to `chunk_size` words, never crossing into the next sentence.
 /// Returns the number of chunks. `chunks` needs room for one per word.
-@export("build_chunks")
-pub fn build_chunks(words: [Word], chunk_size: u32, mut chunks: [Chunk]) -> u32 {
+pub fn group_words(words: [Word], chunk_size: u32, mut chunks: [Chunk]) -> u32 {
     let count: u64 = 0
     let first: u64 = 0
     while first < words.len() {
@@ -23,4 +22,9 @@ pub fn build_chunks(words: [Word], chunk_size: u32, mut chunks: [Chunk]) -> u32 
         first = next
     }
     count.to_u32()
+}
+
+@export("build_chunks")
+pub fn build_chunks(words: [Word], chunk_size: u32, mut chunks: [Chunk]) -> u32 {
+    group_words(words, chunk_size, mut chunks)
 }

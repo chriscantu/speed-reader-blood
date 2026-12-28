@@ -6,6 +6,34 @@ One row per ported piece, filled in as the work happens. The counting rules are 
 **Read this with the results:** Blood ships a guide written for AI coding agents, and the AI used
 it. The log measures "AI plus that guide", not AI working from memory.
 
+## Engine stage summary
+
+The reading engine is ported. All 167 original tests pass, unmodified, against it.
+
+| Measure | Result |
+|---|---|
+| Original tests passing | 167 of 167 |
+| Original tests also translated to Blood | 113. The other 54 check work that stays in JavaScript |
+| Compile-and-fix rounds | 0 for the five pieces, 1 for the prototype, 1 for the translated tests |
+| Test-and-fix rounds | 0 |
+| User interventions while porting | 0. The user did help set up the test apps (A2) |
+| Port bugs found | 0 at every stage so far. The Safari check of the full engine hasn't run |
+| Full build, empty cache | About 3 seconds |
+| Build after a one-line change | Under 0.2 seconds |
+
+The Blood problems that cost the most were small: undeclared exports that one command accepted and
+others refused (B1), helpers that can't call exported functions (B5), and a downloader that didn't work
+in the AI's sandbox (B4).
+
+**What this stage can't tell us:**
+
+- **How AI does at designing in Blood.** The AI translated working JavaScript with a full set of tests.
+- **How Blood does on harder code.** The engine is 377 lines of arithmetic and lists, with no files,
+  network, windows or concurrency. The app window will test more of the language.
+- **Whether the full engine works in Safari.** Only the focus letter and words were tried there: 70 of 71
+  tests passed. The original has no valid Safari run yet to compare with.
+- **Whether the results repeat.** This was one AI, one attempt, on one Mac.
+
 ## Prototypes (thrown away)
 
 | Piece | Tests | Compile-and-fix rounds | User interventions | Blood problems |
@@ -20,11 +48,17 @@ The user ran one planned check: both prototypes worked in Safari on wikipedia.or
 
 | Piece | Original tests | Translated tests | Compile-and-fix rounds | Test-and-fix rounds | User interventions | Blood problems | AI problems | Unclear |
 |---|---|---|---|---|---|---|---|---|
-| Focus letter | 13 of 13 | Task 8 | 0 (a prototype came first) | 0 | 0 | None | None | None |
-| Words and delays | 34 of 34 | Task 8 | 0 | 0 | 0 | None | None | None |
-| Word groups | 10 of 10 | Task 8 | 0 | 0 | 0 | None | None | None |
-| Number limits | 29 of 29 | Task 8 | 0 | 0 | 0 | None | None | None |
-| Playback | 81 of 81 | Task 8 | 0 | 0 | 0 | None | None | None |
+| Focus letter | 13 of 13 | 8 of 13 | 0 (a prototype came first) | 0 | 0 | None | None | None |
+| Words and delays | 34 of 34 | 31 of 34 | 0 | 0 | 0 | None | None | None |
+| Word groups | 10 of 10 | 9 of 10 | 0 | 0 | 0 | None | None | None |
+| Number limits | 29 of 29 | 9 of 29 | 0 | 0 | 0 | None | None | None |
+| Playback | 81 of 81 | 56 of 81 | 0 | 0 | 0 | None | None | None |
+
+"Translated tests" counts originals that also exist as Blood tests. The rest check work that stays in
+JavaScript; [converted-tests.md](converted-tests.md) lists all 167 with reasons.
+
+Translating them took one extra compile-and-fix round (B5) and no test-and-fix rounds. With only the
+translated tests running, seven deliberate mistakes were all caught, at least one in each piece.
 
 ### Compile and build times
 
@@ -91,6 +125,7 @@ The WebAssembly file is 13 KB. Why Blood is slower wasn't profiled.
 | B2 | On macOS, sliders reach VoiceOver as buttons with a percentage and no way to increase or decrease. Found by reading Blood's source; not tried with VoiceOver. | Needs a workaround in the window |
 | B3 | No support found in the macOS UI code for the system text size, contrast or reduced-motion settings. | Accessibility loss |
 | B4 | The package downloader needs a private folder in `/tmp`, and no setting was found that moves it. | Blocked in the AI's sandbox; the source was fetched with Git instead |
+| B5 | A helper function can't call an exported function, even in the same package. Shared code has to move into a plain function that both call. | One extra round, and two small extra functions in the engine |
 
 ## AI problems
 

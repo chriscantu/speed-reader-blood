@@ -1,0 +1,13 @@
+/// Converted from tests/js/focus-point.test.js. See docs/blood-port/converted-tests.md.
+namespace reading_engine
+
+test "calculateFocusPoint: returns 0 for single-character words" { assert focus_index(units("I")) == 0 }
+test "calculateFocusPoint: returns 0 for two-character words" { assert focus_index(units("it")) == 0 }
+test "calculateFocusPoint: returns 0 for three-character words" { assert focus_index(units("the")) == 0 }
+test "calculateFocusPoint: returns index at ~30% for longer words" { assert focus_index(units("hello")) == 1 }
+test "calculateFocusPoint: calculates correctly for \"comprehension\"" { assert focus_index(units("comprehension")) == 3 }
+test "calculateFocusPoint: calculates correctly for \"reading\"" { assert focus_index(units("reading")) == 2 }
+test "calculateFocusPoint: handles words with trailing punctuation by ignoring punctuation" {
+    assert focus_index(units("hello,")) == 1
+}
+test "calculateFocusPoint: handles words with trailing period" { assert focus_index(units("world.")) == 1 }

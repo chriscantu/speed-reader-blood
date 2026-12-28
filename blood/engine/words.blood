@@ -84,9 +84,8 @@ pub fn pause_delay(pause: u32, base_delay: f64) -> f64 {
 }
 
 /// Splits text at spaces and returns the number of words. `words` needs room for one word per
-/// two units of text, rounded up.
-@export("split_words")
-pub fn split_words(text: [u16], mut words: [Word]) -> u32 {
+/// two units of text, rounded up. Not exported itself, because Blood helpers can't call an exported function.
+pub fn split_text(text: [u16], mut words: [Word]) -> u32 {
     let count: u64 = 0
     let start: u64 = 0
     let starts_sentence = true
@@ -107,6 +106,9 @@ pub fn split_words(text: [u16], mut words: [Word]) -> u32 {
     }
     count.to_u32()
 }
+
+@export("split_words")
+pub fn split_words(text: [u16], mut words: [Word]) -> u32 { split_text(text, mut words) }
 
 @export("word_delay")
 pub fn word_delay(word: [u16], base_delay: f64) -> f64 {

@@ -1,7 +1,5 @@
 namespace reading_engine
 
-priv fn not_a_number() -> f64 { 0.0 / 0.0 }
-
 test "speed stays between 100 and 600" {
     assert clamp_wpm(50.0) == 100.0
     assert clamp_wpm(999.0) == 600.0

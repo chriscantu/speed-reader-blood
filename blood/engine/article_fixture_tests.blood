@@ -1,0 +1,67 @@
+namespace reading_engine
+
+/// An article opened the way the JavaScript wrapper opens one, for the converted tests.
+priv struct Article {
+    text: str
+    words: Vec<Word>
+    chunks: Vec<Chunk>
+    playback: Playback
+}
+
+priv fn not_a_number() -> f64 { 0.0 / 0.0 }
+
+/// Plain ASCII text as UTF-16 units.
+priv fn units(text: str) -> Vec<u16> {
+    let result: Vec<u16> = []
+    for i in 0..text.len() { result.push(text.byte(i).to_u16()) }
+    result
+}
+
+priv fn open_with(text: str, wpm: f64, chunk_size: u32) -> Article {
+    let source = units(text)
+    let words = Vec.filled<Word>(source.len() + 1, Word { start: 0, end: 0, sentence_start: 0, pause: 0 })
+    words.truncate(split_text(source, mut words).to_u64())
+    let chunks = Vec.filled<Chunk>(words.len(), Chunk { first_word: 0, last_word: 0 })
+    chunks.truncate(group_words(words, chunk_size, mut chunks).to_u64())
+    let playback = Playback { wpm, chunk_index: 0, is_playing: 0, punctuation_pause: 1, chunk_size }
+    Article { text: text.clone(), words, chunks, playback }
+}
+
+/// Opens an article at the default speed, one word per flash.
+priv fn open_article(text: str) -> Article { open_with(text, 250.0, 1) }
+
+/// The same, already playing from a given chunk.
+priv fn play_from(text: str, chunk_index: u32) -> Article {
+    let article = open_article(text)
+    article.playback.chunk_index = chunk_index
+    article.playback.is_playing = 1
+    article
+}
+
+priv fn words_text(article: Article, first: u32, last: u32) -> str {
+    article.text[article.words[first].start.to_u64()..article.words[last].end.to_u64()].clone()
+}
+
+/// The text of a chunk. The fixtures use single spaces, so this matches the original's joined text.
+priv fn chunk_text(article: Article, index: u64) -> str {
+    let chunk = article.chunks[index]
+    words_text(article, chunk.first_word, chunk.last_word)
+}
+
+/// Every word, separated by `|`.
+priv fn all_words(text: str) -> str {
+    let article = open_article(text)
+    let found: Vec<str> = []
+    for i in 0..article.words.len() { found.push(words_text(article, i.to_u32(), i.to_u32())) }
+    std.text.join(found, "|")
+}
+
+/// The words that start a sentence, separated by `|`.
+priv fn sentence_starts(text: str) -> str {
+    let article = open_article(text)
+    let found: Vec<str> = []
+    for i in 0..article.words.len() {
+        if article.words[i].sentence_start == 1 { found.push(words_text(article, i.to_u32(), i.to_u32())) }
+    }
+    std.text.join(found, "|")
+}
