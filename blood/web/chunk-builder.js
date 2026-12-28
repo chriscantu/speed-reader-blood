@@ -1,10 +1,9 @@
 // Same interface as the original rsvp/chunk-builder.js, with the grouping rule in Blood.
 import { engine, createRecords, releaseRecords } from './engine-loader.js';
-import { WORD_BYTES, WORD_FIELDS } from './word-processor.js';
+import { SENTENCE_START_FIELD, WORD_BYTES, WORD_FIELDS } from './word-processor.js';
 
 const CHUNK_BYTES = 8;
 const CHUNK_FIELDS = 2;
-const SENTENCE_START_FIELD = 2;
 
 // Groups word records into chunk records, which the caller must release.
 export function groupWords(wordRecords, chunkSize) {
@@ -16,15 +15,17 @@ export function groupWords(wordRecords, chunkSize) {
 // Turns chunk records into the original's chunk objects.
 export function readChunks(words, { pointer, count }) {
   const fields = new Uint32Array(engine.memory.buffer, pointer, count * CHUNK_FIELDS);
-  return Array.from({ length: count }, (_, i) => {
+  const chunks = [];
+  for (let i = 0; i < count; i++) {
     const chunkWords = words.slice(fields[i * CHUNK_FIELDS], fields[i * CHUNK_FIELDS + 1] + 1);
-    return {
+    chunks.push({
       words: chunkWords,
       startIndex: chunkWords[0].index,
       endIndex: chunkWords[chunkWords.length - 1].index,
       text: chunkWords.map((word) => word.text).join(' '),
-    };
-  });
+    });
+  }
+  return chunks;
 }
 
 // The grouping rule only looks at where sentences start, so the other fields stay 0.
