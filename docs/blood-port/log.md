@@ -35,6 +35,41 @@ in the AI's sandbox (B4).
   few minutes without problems.
 - **Whether the results repeat.** This was one AI, one attempt, on one Mac.
 
+## App window stage summary
+
+The macOS window is ported: settings, first-run setup, the Safari walkthrough, and the button that opens
+Safari's settings. It works in the real app and shares its settings with the Safari extension.
+
+| Measure | Result |
+|---|---|
+| Swift unit tests translated | 71 of 87. The other 16 cover code that didn't move, iOS, or a repeat of another test |
+| Window tests in total | 115 passing: 71 translated and 44 new |
+| Compile-and-fix rounds | 11 for the five pieces, 4 for the prototype and setup |
+| Test-and-fix rounds | 10 |
+| User interventions | 1, for two layout bugs |
+| Port bugs that the tests missed | 4: two layout bugs and an unnamed control, found by the user, and Page Down changing a slider, found by the independent review |
+| Blood problems | 14 (B6 to B19) |
+| AI problems | 4 (A5 to A8) |
+| Full build, empty cache | 4.89 seconds |
+| Build after a one-line change | 1.18 seconds |
+| Size | 1,395 lines of Blood, without tests |
+
+**The window was harder than the engine.** The engine needed no fixes while porting. The window needed 21
+rounds, and four bugs got past its tests. Two likely reasons: the engine had original tests that ran
+unmodified, and it needed nothing from macOS or a UI library.
+
+**What went well:** storage and first-run rules were right the first time their tests ran. Calling macOS
+from Blood worked, including an answer from Safari on another thread. Builds stayed fast.
+
+**What cost the most:**
+
+- **The UI library**, with 7 of the 14 Blood problems (B12 to B15 and B17 to B19).
+- **Commands that disagree.** Code passed one Blood command and was refused by another (B1, B6, B16).
+- **An AI that can't see the window.** Layout and real fonts needed the user's screenshots.
+
+**What this stage can't tell us:** how a skilled Blood programmer would do, whether the results repeat, or
+how the window holds up over long use. The AI also wrote both the translated tests and the code.
+
 ## Prototypes (thrown away)
 
 | Piece | Tests | Compile-and-fix rounds | User interventions | Blood problems |
@@ -129,7 +164,7 @@ The Swift tests can't run against Blood, so they were translated, which is weake
 |---|---|---|---|---|---|---|---|
 | Settings storage | 47 of 62 | 5 | 4 | 0 | 0 | B10, B11 | None |
 | Onboarding rules | 24 of 25 | 2 | 1, a function the tests couldn't see | 0 | 0 | None | None |
-| Settings screen | None. The Swift app has no unit tests for it | 26 | 4 | 8 | 1, two layout bugs found in the real window | B12 to B15, B18 | A5 to A7 |
+| Settings screen | None. The Swift app has no unit tests for it | 26 | 4 | 8 | 1, two layout bugs found in the real window | B12 to B15, B18 | A5 to A8 |
 | Setup screen and Safari button | None. The Swift app has only UI tests for it | 5 | 2 | 2 | 0. All user checks passed | B16, B17 | None |
 | Walkthrough | None. The Swift app has only UI tests for it | 6 | 0 | 0 | 0. All user checks passed | None | None |
 
@@ -158,7 +193,7 @@ the real key with a slider in focus.
 | # | Problem | Effect |
 |---|---|---|
 | B1 | `blood check` accepted an exported function that `blood build` and `blood test` refused, because the package file didn't declare the export. | One extra round |
-| B2 | On macOS, sliders reach VoiceOver as buttons with a percentage and no way to increase or decrease. Found by reading Blood's source; not tried with VoiceOver. | Needs a workaround in the window |
+| B2 | On macOS, sliders reach VoiceOver as buttons with a percentage and no way to increase or decrease. Found by reading Blood's source, then confirmed by the user: the speed slider is read on a 0 to 100 scale, not in words per minute. | Needs a workaround in the window |
 | B3 | No support found in the macOS UI code for the system text size, contrast or reduced-motion settings. | Accessibility loss |
 | B4 | The package downloader needs a private folder in `/tmp`, and no setting was found that moves it. | Blocked in the AI's sandbox; the source was fetched with Git instead |
 | B5 | A helper function can't call an exported function, even in the same package. Shared code has to move into a plain function that both call. | One extra round, and two small extra functions in the engine |
@@ -175,6 +210,7 @@ the real key with a slider in focus.
 | B16 | The clock can't be provided to `main` by its usual name, only as `std.sys.Clock.Live`. The error is the same "unsupported construct: provide" as B10. All tests passed; only the full build refused it. | One extra round, and four trial builds to find the cause |
 | B17 | `speak`, a library function that tests use to read a control's spoken label, garbles characters such as "—". The labels sent to VoiceOver are fine. | One test had to find its button another way |
 | B18 | The library's slider takes Page Up and Page Down for itself, with no option to turn that off. | The app removes those two key bindings from the library's own list, which could break with a new version |
+| B19 | Blood's UI library hides the window's title (B15), and VoiceOver didn't tell the user which page they were on. | Accessibility gap, not fixed |
 
 ## AI problems
 
@@ -187,6 +223,7 @@ the real key with a slider in focus.
 | A5 | Several of the AI's screen tests were wrong at first: they matched "Words per minute, lower" when looking for "Words per minute", and assumed focusing a control scrolls to it. | Extra test rounds. The second led to finding B12 |
 | A6 | The AI shrank the preview text in proportion to its size, but San Francisco spaces small letters wider. | "the quick brown" wrapped at 96px. Only the real window showed it, because Blood's test font has even spacing |
 | A7 | The AI added Page Down to scroll the page (B12), without noticing that a focused slider also uses that key. The reading speed dropped from 250 to 100, and was saved, when someone only wanted to scroll. | Found by the independent review, not by the tests. Fixed, with a test that presses the real key |
+| A8 | The AI left the "Words per flash" buttons without a spoken name for the group, so VoiceOver doesn't say what 1, 2 and 3 are for. The Swift app names them. | Found by the user with VoiceOver. Not fixed |
 
 ## Unclear
 

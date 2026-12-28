@@ -24,9 +24,9 @@ The option replaces the saved setup step for that launch only. The Swift UI test
 | 1 | `testOnboardingSheetAppears` | First launch | The setup screen appears | Passed |
 | 2 | `testMacOSShowsOpenSafariSettingsButton` | First launch | "Open Safari Settings" is there | Passed. It opened Safari's extension settings |
 | 3 | `testMacOSShowsInstructionRows` | First launch | The first step says "Click Safari → Settings" | Passed |
-| 4 | `testPhase1DoneTransitionsToWalkthroughThenDismisses` | First launch | "Done — show me how to use it", then "Skip", leads to the settings | Not run in this order |
+| 4 | `testPhase1DoneTransitionsToWalkthroughThenDismisses` | First launch | "Done — show me how to use it", then "Skip", leads to the settings | Not reported |
 | 5 | `testWalkthroughShowsAllFourSteps` | First launch | "Next" goes through all four steps, and "Got it" leads to the settings | Passed |
-| 6 | `testWalkthroughSkipButtonDismisses` | First launch | "Skip" on step 1 leads to the settings | Not run in this order |
+| 6 | `testWalkthroughSkipButtonDismisses` | First launch | "Skip" on step 1 leads to the settings | Not reported |
 | 7 | `testWalkthroughBackButtonNavigatesBackward` | First launch | "Next" then "Back" returns to step 1 | Passed |
 | 8 | `testHowToUseButtonReplaysWalkthrough` | Setup finished | "How to Use in Safari" opens the walkthrough, and "Skip" returns | Passed |
 | 9 | `testOnboardingDoesNotAppearWhenAlreadyCompleted` | Setup finished | The app opens on the settings | Passed |
@@ -43,7 +43,7 @@ The 5 iOS tests are left out, because the port is for macOS only:
 | # | Check | Result |
 |---|---|---|
 | 10 | Change the speed and paper in the window. Reload a page in Safari and open the reader. It uses both | Passed for the font, words per flash and text size |
-| 11 | Change the text size in the reader. Quit the window and open it again. It shows the new size | Not run on the finished window. The prototype passed |
+| 11 | Change the text size in the reader. Quit the window and open it again. It shows the new size | Not reported on the finished window. The prototype passed |
 
 ## VoiceOver
 
@@ -51,6 +51,18 @@ Turn VoiceOver on or off with Command-F5. Move with Control-Option-Right Arrow.
 
 | # | Screen | Listen for | Result |
 |---|---|---|---|
-| 12 | Setup | The heading, all four steps, both buttons | Not run |
-| 13 | Walkthrough | "Step 1 of 4", each title and text, one description for each picture | Not run |
-| 14 | Settings | A name and value for every slider, switch and menu, and the + and − buttons | Not run |
+| 12 | Setup | The heading, all four steps, both buttons | Not reported |
+| 13 | Walkthrough | "Step 1 of 4", each title and text, one description for each picture | Not reported |
+| 14 | Settings | A name and value for every slider, switch and menu, and the + and − buttons | Three gaps, below |
+
+- VoiceOver doesn't say which page this is.
+- The speed slider is read on a 0 to 100 scale, not in words per minute.
+- The "Words per flash" buttons are read without saying what they're for.
+
+The user chose not to fix these in the Blood version, because the reader is made for sighted people.
+
+## Keyboard
+
+| # | Check | Result |
+|---|---|---|
+| 15 | In a short window, put the focus on the speed slider and press fn+↓. The page scrolls and the speed doesn't change | Not reported |
