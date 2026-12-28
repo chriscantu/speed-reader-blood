@@ -1,0 +1,54 @@
+/// Translated from SettingsTests.swift, keeping its test names.
+/// See docs/blood-port/converted-swift-tests.md.
+namespace speedreader
+
+fn after(change: Change) -> Settings {
+    let settings = Settings.defaults()
+    let _ = set_setting(mut settings, change)
+    settings
+}
+
+test "testDefaultWPM" { assert Settings.defaults().wpm == 250 }
+test "testWPMClampedToMinimum" { assert after(.Wpm { to: 50 }).wpm == 100 }
+test "testWPMClampedToMaximum" { assert after(.Wpm { to: 800 }).wpm == 600 }
+test "testDefaultFont" { assert Settings.defaults().font == .System }
+test "testDefaultPunctuationPause" { assert Settings.defaults().punctuation_pause }
+test "testDefaultFontSize" { assert Settings.defaults().font_size == 42 }
+test "testFontSizeClampedToMinimum" { assert after(.FontSize { to: 10 }).font_size == 24 }
+test "testFontSizeClampedToMaximum" { assert after(.FontSize { to: 100 }).font_size == 96 }
+test "testFontSizeAccepts24" { assert after(.FontSize { to: 24 }).font_size == 24 }
+test "testFontSizeAccepts96" { assert after(.FontSize { to: 96 }).font_size == 96 }
+test "testFontSizeClampedToNewMinimum" { assert after(.FontSize { to: 10 }).font_size == 24 }
+test "testFontSizeClampedToNewMaximum" { assert after(.FontSize { to: 200 }).font_size == 96 }
+test "testDefaultAlignment" { assert Settings.defaults().alignment == .FocusLock }
+test "testPaperDefaultIsCream" { assert Settings.defaults().paper == .Cream }
+
+test "testReaderPaperRawValues" {
+    assert Paper.White.saved_name() == "white"
+    assert Paper.Cream.saved_name() == "cream"
+    assert Paper.Slate.saved_name() == "slate"
+    assert Paper.Black.saved_name() == "black"
+}
+
+test "testReaderPaperAllCasesCount" { assert ui.Choice.count<Paper>() == 4 }
+
+test "testReaderPaperDisplayNames" {
+    assert Paper.White.label() == "White"
+    assert Paper.Cream.label() == "Cream"
+    assert Paper.Slate.label() == "Slate"
+    assert Paper.Black.label() == "Black"
+}
+
+// Not in the Swift tests.
+
+test "words per flash stay between 1 and 3" {
+    assert Settings.defaults().chunk_size == 1
+    assert after(.ChunkSize { to: 0 }).chunk_size == 1
+    assert after(.ChunkSize { to: 2 }).chunk_size == 2
+    assert after(.ChunkSize { to: 9 }).chunk_size == 3
+}
+
+test "a change is limited before it's saved" {
+    let settings = Settings.defaults()
+    assert set_setting(mut settings, .Wpm { to: 800 }) == Change.Wpm { to: 600 }
+}

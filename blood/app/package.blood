@@ -5,5 +5,15 @@ Package {
     deps: [
         Dep { name: "ui", allow_ffi: true },
         Dep { name: "ui.app", allow_ffi: true },
+        Dep { name: "objc", allow_ffi: true },
     ]
+    ffi: Ffi {
+        symbols: [
+            "NSUserDefaults", "NSString", "NSNumber", "alloc", "release", "initWithSuiteName:", "standardUserDefaults",
+            "removePersistentDomainForName:", "stringWithUTF8String:", "getCString:maxLength:encoding:",
+            "isKindOfClass:", "doubleValue", "objectForKey:", "stringForKey:", "setInteger:forKey:",
+            "setDouble:forKey:", "setBool:forKey:", "setObject:forKey:", "removeObjectForKey:",
+        ]
+        macos: Link { frameworks: ["Foundation"] }
+    }
 }

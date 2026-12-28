@@ -1,0 +1,148 @@
+/// The reader's settings: their choices, limits, defaults and saved names.
+/// Must match SettingsKeys.swift, because the Safari extension reads the same saved values.
+namespace speedreader
+
+const WPM_MIN: i64 = 100
+const WPM_MAX: i64 = 600
+const FONT_SIZE_MIN: i64 = 24
+const FONT_SIZE_MAX: i64 = 96
+const CHUNK_SIZE_MIN: i64 = 1
+const CHUNK_SIZE_MAX: i64 = 3
+
+@derive(Copy, Eq, Show, ui.Choice) pub enum ReaderFont { System, OpenDyslexic, NewYork, Georgia, Menlo }
+@derive(Copy, Eq, Show, ui.Choice) pub enum Paper { White, Cream, Slate, Black }
+@derive(Copy, Eq, Show, ui.Choice) pub enum Alignment { FocusLock, Center }
+
+pub fn ReaderFont.label(font: ReaderFont) -> str {
+    match font {
+        .System => "System (San Francisco)"
+        .OpenDyslexic => "OpenDyslexic"
+        .NewYork => "New York (Serif)"
+        .Georgia => "Georgia (Serif)"
+        .Menlo => "Menlo (Monospace)"
+    }
+}
+
+pub fn ReaderFont.saved_name(font: ReaderFont) -> str {
+    match font {
+        .System => "system"
+        .OpenDyslexic => "opendyslexic"
+        .NewYork => "newYork"
+        .Georgia => "georgia"
+        .Menlo => "menlo"
+    }
+}
+
+pub fn ReaderFont.from_saved(name: str) -> Option<ReaderFont> {
+    match name {
+        "system" => .Some(.System)
+        "opendyslexic" => .Some(.OpenDyslexic)
+        "newYork" => .Some(.NewYork)
+        "georgia" => .Some(.Georgia)
+        "menlo" => .Some(.Menlo)
+        _ => .None
+    }
+}
+
+pub fn Paper.label(paper: Paper) -> str {
+    match paper { .White => "White", .Cream => "Cream", .Slate => "Slate", .Black => "Black" }
+}
+
+pub fn Paper.saved_name(paper: Paper) -> str {
+    match paper { .White => "white", .Cream => "cream", .Slate => "slate", .Black => "black" }
+}
+
+pub fn Paper.from_saved(name: str) -> Option<Paper> {
+    match name {
+        "white" => .Some(.White)
+        "cream" => .Some(.Cream)
+        "slate" => .Some(.Slate)
+        "black" => .Some(.Black)
+        _ => .None
+    }
+}
+
+/// The paper that replaces the light or dark theme saved by old versions.
+pub fn Paper.from_theme(theme: Option<str>) -> Paper {
+    match theme {
+        .Some("light") => .White
+        .Some("dark") => .Slate
+        _ => .Cream
+    }
+}
+
+pub fn Alignment.label(alignment: Alignment) -> str {
+    match alignment { .FocusLock => "Focus Lock (ORP)", .Center => "Centered" }
+}
+
+pub fn Alignment.saved_name(alignment: Alignment) -> str {
+    match alignment { .FocusLock => "orp", .Center => "center" }
+}
+
+pub fn Alignment.from_saved(name: str) -> Option<Alignment> {
+    match name { "orp" => .Some(.FocusLock), "center" => .Some(.Center), _ => .None }
+}
+
+pub fn clamp_wpm(wpm: i64) -> i64 { std.num.clamp(wpm, WPM_MIN, WPM_MAX) }
+pub fn clamp_font_size(size: i64) -> i64 { std.num.clamp(size, FONT_SIZE_MIN, FONT_SIZE_MAX) }
+pub fn clamp_chunk_size(words: i64) -> i64 { std.num.clamp(words, CHUNK_SIZE_MIN, CHUNK_SIZE_MAX) }
+
+@derive(Copy, Eq, Show)
+pub struct Settings {
+    pub wpm: i64
+    pub font: ReaderFont
+    pub paper: Paper
+    pub font_size: i64
+    pub punctuation_pause: bool
+    pub alignment: Alignment
+    /// Words shown per flash.
+    pub chunk_size: i64
+}
+
+pub fn Settings.defaults() -> Settings {
+    Settings {
+        wpm: 250
+        font: .System
+        paper: .Cream
+        font_size: 42
+        punctuation_pause: true
+        alignment: .FocusLock
+        chunk_size: 1
+    }
+}
+
+/// One setting with its new value.
+@derive(Copy, Eq, Show)
+pub enum Change {
+    Wpm { to: i64 }
+    Font { to: ReaderFont }
+    Paper { to: Paper }
+    FontSize { to: i64 }
+    PunctuationPause { to: bool }
+    Alignment { to: Alignment }
+    ChunkSize { to: i64 }
+}
+
+priv fn within_limits(change: Change) -> Change {
+    match change {
+        .Wpm { to } => .Wpm { to: clamp_wpm(to) }
+        .FontSize { to } => .FontSize { to: clamp_font_size(to) }
+        .ChunkSize { to } => .ChunkSize { to: clamp_chunk_size(to) }
+        _ => change
+    }
+}
+
+/// Updates one setting and returns the change to save, with its value inside the limits.
+pub fn set_setting(mut settings: Settings, change: Change) -> Change {
+    let limited = within_limits(change)
+    match limited {
+        .Wpm { to } => settings.wpm = to
+        .Font { to } => settings.font = to
+        .Paper { to } => settings.paper = to
+        .FontSize { to } => settings.font_size = to
+        .PunctuationPause { to } => settings.punctuation_pause = to
+        .Alignment { to } => settings.alignment = to
+        .ChunkSize { to } => settings.chunk_size = to
+    }
+    limited
+}
