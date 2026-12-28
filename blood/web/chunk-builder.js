@@ -1,16 +1,23 @@
 // Same interface as the original rsvp/chunk-builder.js, with the grouping rule in Blood.
-import { engine, allocate, release } from './engine-loader.js';
+import { engine, createRecords, releaseRecords } from './engine-loader.js';
 import { WORD_BYTES, WORD_FIELDS } from './word-processor.js';
 
-export const CHUNK_BYTES = 8;
+const CHUNK_BYTES = 8;
 const CHUNK_FIELDS = 2;
 const SENTENCE_START_FIELD = 2;
 
-// Turns the engine's chunk records into the original's chunk objects.
-export function readChunks(words, chunksPointer, count) {
-  const records = new Uint32Array(engine.memory.buffer, chunksPointer, count * CHUNK_FIELDS);
+// Groups word records into chunk records, which the caller must release.
+export function groupWords(wordRecords, chunkSize) {
+  const { pointer, count } = wordRecords;
+  return createRecords(count * CHUNK_BYTES, (chunksPointer) =>
+    engine.build_chunks(pointer, count, chunkSize, chunksPointer, count) >>> 0);
+}
+
+// Turns chunk records into the original's chunk objects.
+export function readChunks(words, { pointer, count }) {
+  const fields = new Uint32Array(engine.memory.buffer, pointer, count * CHUNK_FIELDS);
   return Array.from({ length: count }, (_, i) => {
-    const chunkWords = words.slice(records[i * CHUNK_FIELDS], records[i * CHUNK_FIELDS + 1] + 1);
+    const chunkWords = words.slice(fields[i * CHUNK_FIELDS], fields[i * CHUNK_FIELDS + 1] + 1);
     return {
       words: chunkWords,
       startIndex: chunkWords[0].index,
@@ -21,26 +28,25 @@ export function readChunks(words, chunksPointer, count) {
 }
 
 // The grouping rule only looks at where sentences start, so the other fields stay 0.
-function writeSentenceStarts(words, wordsPointer) {
-  const records = new Uint32Array(engine.memory.buffer, wordsPointer, words.length * WORD_FIELDS);
-  records.fill(0);
-  words.forEach((word, i) => {
-    records[i * WORD_FIELDS + SENTENCE_START_FIELD] = word.sentenceStart ? 1 : 0;
+function writeSentenceStarts(words) {
+  return createRecords(words.length * WORD_BYTES, (pointer) => {
+    const fields = new Uint32Array(engine.memory.buffer, pointer, words.length * WORD_FIELDS);
+    fields.fill(0);
+    words.forEach((word, i) => {
+      fields[i * WORD_FIELDS + SENTENCE_START_FIELD] = word.sentenceStart ? 1 : 0;
+    });
+    return words.length;
   });
 }
 
 export function buildChunks(words, chunkSize) {
-  const wordBytes = words.length * WORD_BYTES;
-  const chunkBytes = words.length * CHUNK_BYTES;
-  const wordsPointer = allocate(wordBytes);
-  let chunksPointer = 0;
+  const wordRecords = writeSentenceStarts(words);
+  let chunkRecords;
   try {
-    chunksPointer = allocate(chunkBytes);
-    writeSentenceStarts(words, wordsPointer);
-    const count = engine.build_chunks(wordsPointer, words.length, chunkSize, chunksPointer, words.length) >>> 0;
-    return readChunks(words, chunksPointer, count);
+    chunkRecords = groupWords(wordRecords, chunkSize);
+    return readChunks(words, chunkRecords);
   } finally {
-    release(chunksPointer, chunkBytes);
-    release(wordsPointer, wordBytes);
+    if (chunkRecords) releaseRecords(chunkRecords);
+    releaseRecords(wordRecords);
   }
 }

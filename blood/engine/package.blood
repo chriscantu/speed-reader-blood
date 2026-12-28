@@ -8,6 +8,8 @@ Package {
             "clamp_wpm", "wpm_min", "wpm_max", "wpm_default",
             "clamp_font_size", "font_size_min", "font_size_max", "font_size_default", "font_size_step",
             "clamp_chunk_size", "chunk_size_min", "chunk_size_max", "chunk_size_default",
+            "play", "tick", "previous_sentence", "next_sentence", "seek_to", "current_word_index",
+            "seconds_elapsed", "seconds_remaining", "progress_percent", "context_range",
         ]
     }
 }

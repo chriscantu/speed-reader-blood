@@ -1,31 +1,33 @@
 // Same interface as the original rsvp/word-processor.js, with the splitting rules in Blood.
-import { engine, allocate, release, withText } from './engine-loader.js';
+import { engine, createRecords, releaseRecords, withText } from './engine-loader.js';
 
 export const WORD_BYTES = 16;
 export const WORD_FIELDS = 4;
 
-// Every word but the last is followed by a space, so this always has room.
-export const maxWordCount = (text) => Math.ceil(text.length / 2);
+// Splits text into word records, which the caller must release.
+export function splitWords(text) {
+  // Every word but the last is followed by a space, so this always has room.
+  const capacity = Math.ceil(text.length / 2);
+  return createRecords(capacity * WORD_BYTES, (wordsPointer) =>
+    withText(text, (pointer, length) => engine.split_words(pointer, length, wordsPointer, capacity) >>> 0));
+}
 
-// Turns the engine's word records into the original's word objects.
-export function readWords(text, wordsPointer, count) {
-  const records = new Uint32Array(engine.memory.buffer, wordsPointer, count * WORD_FIELDS);
+// Turns word records into the original's word objects.
+export function readWords(text, { pointer, count }) {
+  const fields = new Uint32Array(engine.memory.buffer, pointer, count * WORD_FIELDS);
   return Array.from({ length: count }, (_, index) => {
-    const [start, end, sentenceStart] = records.subarray(index * WORD_FIELDS);
+    const [start, end, sentenceStart] = fields.subarray(index * WORD_FIELDS);
     return { text: text.slice(start, end), index, sentenceStart: sentenceStart === 1 };
   });
 }
 
 export function processText(text) {
   if (!text) return [];
-  const capacity = maxWordCount(text);
-  const wordsPointer = allocate(capacity * WORD_BYTES);
+  const wordRecords = splitWords(text);
   try {
-    const count = withText(text, (pointer, length) =>
-      engine.split_words(pointer, length, wordsPointer, capacity) >>> 0);
-    return readWords(text, wordsPointer, count);
+    return readWords(text, wordRecords);
   } finally {
-    release(wordsPointer, capacity * WORD_BYTES);
+    releaseRecords(wordRecords);
   }
 }
 

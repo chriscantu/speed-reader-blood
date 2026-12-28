@@ -1,0 +1,151 @@
+namespace reading_engine
+
+/// Where the reader is and how fast it goes. JavaScript owns this record and passes it in.
+@repr(C) @derive(Copy)
+pub struct Playback {
+    wpm: f64
+    /// The next chunk to show. Equals the number of chunks at the end of the article.
+    chunk_index: u32
+    /// Flags are 0 or 1.
+    is_playing: u32
+    punctuation_pause: u32
+    chunk_size: u32
+}
+
+/// What `tick` returns when there was nothing to play.
+priv const NOTHING_PLAYED: f64 = -1.0
+
+priv fn at_end(playback: Playback, chunks: [Chunk]) -> bool {
+    playback.chunk_index.to_u64() >= chunks.len()
+}
+
+priv fn starts_sentence(words: [Word], chunk: Chunk) -> bool {
+    words[chunk.first_word].sentence_start == 1
+}
+
+/// Starts playing, from the beginning if the article had ended.
+@export("play")
+pub fn play(mut playback: Playback, chunks: [Chunk]) {
+    if at_end(playback, chunks) { playback.chunk_index = 0 }
+    playback.is_playing = 1
+}
+
+/// Plays one chunk: returns how long to show it, in milliseconds, and moves to the next.
+/// Stops playback after the last chunk. Returns -1 when paused or already at the end.
+@export("tick")
+pub fn tick(mut playback: Playback, words: [Word], chunks: [Chunk]) -> f64 {
+    if at_end(playback, chunks) { playback.is_playing = 0 }
+    if playback.is_playing == 0 { return NOTHING_PLAYED }
+
+    let chunk = chunks[playback.chunk_index]
+    let word_count = chunk.last_word - chunk.first_word + 1
+    let delay = wpm_to_delay(playback.wpm) * word_count.to_f64()
+    if playback.punctuation_pause == 1 {
+        delay = pause_delay(words[chunk.last_word].pause, delay)
+    }
+
+    playback.chunk_index += 1
+    if at_end(playback, chunks) { playback.is_playing = 0 }
+    delay
+}
+
+/// Pauses and moves back to the nearest earlier chunk that starts a sentence.
+@export("previous_sentence")
+pub fn previous_sentence(mut playback: Playback, words: [Word], chunks: [Chunk]) {
+    playback.is_playing = 0
+    if playback.chunk_index == 0 { return }
+    let target = playback.chunk_index - 1
+    while target > 0 && !starts_sentence(words, chunks[target]) {
+        target -= 1
+    }
+    playback.chunk_index = target
+}
+
+/// Pauses and moves on to the next sentence. Stays put in the last sentence.
+@export("next_sentence")
+pub fn next_sentence(mut playback: Playback, words: [Word], chunks: [Chunk]) {
+    playback.is_playing = 0
+    for target in playback.chunk_index.to_u64() + 1..chunks.len() {
+        if starts_sentence(words, chunks[target]) {
+            playback.chunk_index = target.to_u32()
+            return
+        }
+    }
+}
+
+/// Pauses and moves to the chunk that holds a word, limited to the article's first and last word.
+/// Returns 1, or 0 if no chunk holds the word and it moved to the last chunk instead.
+@export("seek_to")
+pub fn seek_to(mut playback: Playback, words: [Word], chunks: [Chunk], word_index: f64) -> u32 {
+    playback.is_playing = 0
+    if words.len() == 0 {
+        playback.chunk_index = 0
+        return 1
+    }
+    let last_word = (words.len() - 1).to_f64()
+    let target = std.num.clamp(word_index, 0.0, last_word).to_u32()
+    for i in 0..chunks.len() {
+        if target >= chunks[i].first_word && target <= chunks[i].last_word {
+            playback.chunk_index = i.to_u32()
+            return 1
+        }
+    }
+    playback.chunk_index = (chunks.len() - 1).to_u32()
+    0
+}
+
+/// Index of the next word to show, or the number of words at the end of the article.
+@export("current_word_index")
+pub fn current_word_index(playback: Playback, words: [Word], chunks: [Chunk]) -> u32 {
+    if at_end(playback, chunks) { return words.len().to_u32() }
+    chunks[playback.chunk_index].first_word
+}
+
+/// Whole seconds, rounded up, to read a number of words at the current speed.
+priv fn seconds_to_read(word_count: u64, wpm: f64) -> f64 {
+    std.f64.ceil(word_count.to_f64() / wpm * 60.0)
+}
+
+@export("seconds_elapsed")
+pub fn seconds_elapsed(playback: Playback, words: [Word], chunks: [Chunk]) -> f64 {
+    if words.len() == 0 { return 0.0 }
+    seconds_to_read(current_word_index(playback, words, chunks).to_u64(), playback.wpm)
+}
+
+@export("seconds_remaining")
+pub fn seconds_remaining(playback: Playback, words: [Word], chunks: [Chunk]) -> f64 {
+    let words_left = words.len() - current_word_index(playback, words, chunks).to_u64()
+    if words_left == 0 { return 0.0 }
+    seconds_to_read(words_left, playback.wpm)
+}
+
+/// How much of the article has been shown, as a whole percentage.
+@export("progress_percent")
+pub fn progress_percent(playback: Playback, words: [Word], chunks: [Chunk]) -> f64 {
+    if words.len() == 0 { return 0.0 }
+    let current = current_word_index(playback, words, chunks).to_f64()
+    std.f64.round(current / words.len().to_f64() * 100.0)
+}
+
+/// Finds the current sentence for the preview shown while paused. Fills `range` with the
+/// sentence's first word, the word after its last, and the first and last word to highlight.
+/// Returns 0, leaving `range` alone, at the end of the article. Otherwise returns 1.
+@export("context_range")
+pub fn context_range(playback: Playback, words: [Word], chunks: [Chunk], mut range: [u32]) -> u32 {
+    if at_end(playback, chunks) { return 0 }
+    let chunk = chunks[playback.chunk_index]
+    let first = chunk.first_word.to_u64()
+    let sentence_start = first
+    while sentence_start > 0 && words[sentence_start].sentence_start == 0 {
+        sentence_start -= 1
+    }
+    let sentence_end = first + 1
+    while sentence_end < words.len() && words[sentence_end].sentence_start == 0 {
+        sentence_end += 1
+    }
+    range[0] = sentence_start.to_u32()
+    range[1] = sentence_end.to_u32()
+    range[2] = chunk.first_word
+    range[3] = chunk.last_word
+    1
+}

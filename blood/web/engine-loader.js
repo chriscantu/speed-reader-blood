@@ -36,6 +36,25 @@ export function release(pointer, byteCount) {
   if (pointer !== 0) engine.blood_free(pointer, byteCount);
 }
 
+// A list of records in engine memory: where it is, its size, and how many records it holds.
+export const NO_RECORDS = Object.freeze({ pointer: 0, byteCount: 0, count: 0 });
+
+// Allocates a list, then calls fill(pointer) to write it. fill returns the number of records.
+// The caller must release the result with releaseRecords.
+export function createRecords(byteCount, fill) {
+  const pointer = allocate(byteCount);
+  try {
+    return { pointer, byteCount, count: fill(pointer) };
+  } catch (error) {
+    release(pointer, byteCount);
+    throw error;
+  }
+}
+
+export function releaseRecords({ pointer, byteCount }) {
+  release(pointer, byteCount);
+}
+
 // Copies text into engine memory as UTF-16, calls use(pointer, length), then frees the copy.
 export function withText(text, use) {
   const byteCount = text.length * BYTES_PER_UNIT;

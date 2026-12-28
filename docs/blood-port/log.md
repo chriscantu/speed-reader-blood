@@ -24,6 +24,7 @@ The user ran one planned check: both prototypes worked in Safari on wikipedia.or
 | Words and delays | 34 of 34 | Task 8 | 0 | 0 | 0 | None | None | None |
 | Word groups | 10 of 10 | Task 8 | 0 | 0 | 0 | None | None | None |
 | Number limits | 29 of 29 | Task 8 | 0 | 0 | 0 | None | None | None |
+| Playback | 81 of 81 | Task 8 | 0 | 0 | 0 | None | None | None |
 
 ### Compile and build times
 
@@ -36,6 +37,7 @@ Median of 5 runs, in seconds, measured when each piece was finished. "Empty" mea
 | All pieces up to words and delays | 137 | 0.19 | 0.02 | 3.04 | 0.14 |
 | All pieces up to word groups | 163 | 0.19 | 0.02 | 3.17 | 0.16 |
 | All pieces up to number limits | 220 | 0.20 | 0.01 | 3.10 | 0.17 |
+| All pieces, the whole engine | 371 | 0.21 | 0.02 | 3.16 | 0.18 |
 
 ### Bugs found, by stage
 
@@ -48,6 +50,38 @@ that were already in the original app.
 | Words and delays | 0 | 0 | 0 | 0 | 0. The rebuilt app passed 70 of 71 Safari tests; the failure looks like an outdated test (Q10) | 0 |
 | Word groups | 0 | 0 | 0 | 0 | Not run yet | 0 |
 | Number limits | 0 | 0 | 0 | 0 | Not run yet | 0 |
+| Playback | 0 | 0 | 0 | 0 | Not run yet | 0 |
+
+### Do the tests notice mistakes?
+
+The port passed on the first try, so each rule was broken on purpose to check the tests. Every
+break was caught, but the original tests alone missed four of the eleven.
+
+| Mistake made on purpose | Original tests | Comparison with the original |
+|---|---|---|
+| Wrong focus fraction | Caught | Caught |
+| A rare space character left out | Missed | Caught |
+| Wrong sentence pause | Caught | Caught |
+| Groups cross sentences | Caught | Caught |
+| Wrong top speed | Missed by its own test file | Caught |
+| Punctuation pause ignored | Caught | Caught |
+| Next sentence skips one | Caught | Caught |
+| Reading time not rounded up | Caught | Caught |
+| Highlight one word too long | Caught | Caught |
+| Old article never freed | Missed | Caught |
+| Out-of-date view of memory | Missed | Caught |
+
+### Speed
+
+Time to open a 50,000-word article, median of 30 runs in Bun on the user's Mac. The target was
+under 100 ms.
+
+| Engine | Median | Slowest |
+|---|---|---|
+| Original JavaScript | 2.6 ms | 4.1 ms |
+| Blood | 5.1 ms | 7.5 ms |
+
+The WebAssembly file is 13 KB. Why Blood is slower wasn't profiled.
 
 ## Blood problems
 

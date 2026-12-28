@@ -6,10 +6,13 @@ import * as originalFocus from '../../SpeedReader/SpeedReaderExtension/Resources
 import * as originalWords from '../../SpeedReader/SpeedReaderExtension/Resources/rsvp/word-processor.js';
 import * as originalChunks from '../../SpeedReader/SpeedReaderExtension/Resources/rsvp/chunk-builder.js';
 import * as originalSettings from '../../SpeedReader/SpeedReaderExtension/Resources/rsvp/settings-defaults.js';
+import * as originalPlayback from '../../SpeedReader/SpeedReaderExtension/Resources/rsvp/state-machine.js';
 import * as bloodFocus from '../../blood/web/focus-point.js';
 import * as bloodWords from '../../blood/web/word-processor.js';
 import * as bloodChunks from '../../blood/web/chunk-builder.js';
 import * as bloodSettings from '../../blood/web/settings-defaults.js';
+import * as bloodPlayback from '../../blood/web/state-machine.js';
+import { engine } from '../../blood/web/engine-loader.js';
 
 const SEED = 494;
 const LETTERS = [...'abcdefghijklmnopqrstuvwxyzABCXYZ0123456789'];
@@ -122,5 +125,124 @@ describe('settings', () => {
         assertSame(bloodSettings[name](value), originalSettings[name](value), `${name}(${String(value)})`);
       }
     }
+  });
+});
+
+// Each entry picks a random action. Running it on a machine returns what the action returned.
+const ACTIONS = {
+  play: () => (machine) => machine.play(),
+  pause: () => (machine) => machine.pause(),
+  togglePlayPause: () => (machine) => machine.togglePlayPause(),
+  tick: () => (machine) => machine.tick(),
+  prevSentence: () => (machine) => machine.prevSentence(),
+  nextSentence: () => (machine) => machine.nextSentence(),
+  seekTo: (random) => {
+    const target = pick(random, [-1, 0, 2.5, NaN, undefined, 1e9, Math.floor(random() * 60)]);
+    return (machine) => machine.seekTo(target);
+  },
+  adjustWpm: (random) => {
+    const delta = pick(random, [-25, 25, 1000, -1000, 0.5]);
+    return (machine) => machine.adjustWpm(delta);
+  },
+  rebuildChunks: (random) => {
+    const size = pick(random, [0, 1, 2, 3, 4, 1.5, undefined]);
+    return (machine) => machine.rebuildChunks(size);
+  },
+  setChunkIndex: (random) => {
+    const position = random();
+    return (machine) => { machine.chunkIndex = Math.round(position * machine.chunks.length); };
+  },
+  setWpm: (random) => {
+    const wpm = pick(random, [100, 333, 600, 250.5]);
+    return (machine) => { machine.wpm = wpm; };
+  },
+  setPlaying: (random) => {
+    const isPlaying = random() < 0.8;
+    return (machine) => { machine.isPlaying = isPlaying; };
+  },
+  setPunctuationPause: (random) => {
+    const punctuationPause = random() < 0.5;
+    return (machine) => { machine.punctuationPause = punctuationPause; };
+  },
+};
+// Ticks are what the reader does most, so they come up more often.
+const ACTION_NAMES = [...Object.keys(ACTIONS), 'tick', 'tick', 'tick', 'tick'];
+
+function visibleState(machine) {
+  return {
+    chunkIndex: machine.chunkIndex,
+    chunkSize: machine.chunkSize,
+    isPlaying: machine.isPlaying,
+    wpm: machine.wpm,
+    punctuationPause: machine.punctuationPause,
+    currentIndex: machine.currentIndex,
+    timeElapsed: machine.timeElapsed(),
+    timeRemaining: machine.timeRemaining(),
+    progress: machine.progress(),
+    currentDisplay: machine.currentDisplay(),
+    currentWord: machine.currentWord(),
+    contextSentence: machine.contextSentence(),
+  };
+}
+
+function openedPair(text, settings) {
+  const pair = { blood: new bloodPlayback.RSVPStateMachine(), original: new originalPlayback.RSVPStateMachine() };
+  pair.blood.init(text, settings);
+  pair.original.init(text, settings);
+  return pair;
+}
+
+function assertSameArticle({ blood, original }, input) {
+  assertSame(blood.words, original.words, input);
+  assertSame(blood.chunks, original.chunks, input);
+}
+
+const longArticle = (wordCount) =>
+  Array.from({ length: wordCount }, (_, i) => (i % 12 === 11 ? 'end.' : `word${i}`)).join(' ');
+
+describe('playback', () => {
+  it('behaves the same through 200 random actions on 300 random articles', () => {
+    const random = createRandom(SEED);
+    for (let article = 0; article < 300; article++) {
+      const text = randomText(random, TEXT_PARTS, 200);
+      const settings = { chunkSize: pick(random, [1, 2, 3, undefined]), wpm: pick(random, [100, 250, 600, undefined]) };
+      const pair = openedPair(text, settings);
+      const steps = [];
+      const input = { text, settings, steps };
+      assertSameArticle(pair, input);
+      for (let step = 0; step < 200; step++) {
+        const name = pick(random, ACTION_NAMES);
+        steps.push(name);
+        const action = ACTIONS[name](random);
+        assertSame(action(pair.blood), action(pair.original), input);
+        assertSame(visibleState(pair.blood), visibleState(pair.original), input);
+        if (name === 'rebuildChunks') assertSameArticle(pair, input);
+      }
+    }
+  });
+
+  it('keeps earlier readers correct when a long article grows the memory', () => {
+    const early = openedPair('One two three. Four five six.', { chunkSize: 2 });
+    const bytesBefore = engine.memory.buffer.byteLength;
+    const long = openedPair(longArticle(200_000), { chunkSize: 3 });
+    assert.ok(engine.memory.buffer.byteLength > bytesBefore, 'The article did not grow the memory');
+    assertSame(visibleState(early.blood), visibleState(early.original), 'the early reader');
+    for (const pair of [early, long]) {
+      pair.blood.play();
+      pair.original.play();
+      for (let i = 0; i < 5; i++) assertSame(pair.blood.tick(), pair.original.tick(), `tick ${i}`);
+    }
+    assert.strictEqual(long.blood.words.length, long.original.words.length);
+  });
+
+  it('stops using more memory when many articles are opened', () => {
+    const machine = new bloodPlayback.RSVPStateMachine();
+    const text = longArticle(50_000);
+    const openTimes = (count) => {
+      for (let i = 0; i < count; i++) machine.init(text, { chunkSize: 2 });
+      return engine.memory.buffer.byteLength;
+    };
+    const settledBytes = openTimes(5);
+    assert.strictEqual(openTimes(50), settledBytes);
   });
 });

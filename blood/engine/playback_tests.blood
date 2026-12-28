@@ -1,0 +1,108 @@
+namespace reading_engine
+
+/// Two sentences at one word per flash: "One two three. Four five."
+priv fn article_words() -> [Word; 5] {
+    [
+        Word { start: 0, end: 3, sentence_start: 1, pause: 0 },
+        Word { start: 4, end: 7, sentence_start: 0, pause: 0 },
+        Word { start: 8, end: 14, sentence_start: 0, pause: 2 },
+        Word { start: 15, end: 19, sentence_start: 1, pause: 0 },
+        Word { start: 20, end: 25, sentence_start: 0, pause: 2 },
+    ]
+}
+
+priv fn article_chunks() -> [Chunk; 5] {
+    [
+        Chunk { first_word: 0, last_word: 0 },
+        Chunk { first_word: 1, last_word: 1 },
+        Chunk { first_word: 2, last_word: 2 },
+        Chunk { first_word: 3, last_word: 3 },
+        Chunk { first_word: 4, last_word: 4 },
+    ]
+}
+
+priv fn playing_at(chunk_index: u32) -> Playback {
+    Playback { wpm: 250.0, chunk_index, is_playing: 1, punctuation_pause: 1, chunk_size: 1 }
+}
+
+test "a tick returns the word's delay and moves on" {
+    let playback = playing_at(0)
+    assert tick(mut playback, article_words(), article_chunks()) == 240.0
+    assert playback.chunk_index == 1
+    assert playback.is_playing == 1
+}
+
+test "a tick at the end of a sentence takes longer" {
+    let playback = playing_at(2)
+    assert tick(mut playback, article_words(), article_chunks()) == 360.0
+}
+
+test "the last tick stops playback" {
+    let playback = playing_at(4)
+    assert tick(mut playback, article_words(), article_chunks()) == 360.0
+    assert playback.is_playing == 0
+}
+
+test "a tick while paused plays nothing" {
+    let playback = playing_at(0)
+    playback.is_playing = 0
+    assert tick(mut playback, article_words(), article_chunks()) == -1.0
+    assert playback.chunk_index == 0
+}
+
+test "playing from the end starts over" {
+    let playback = playing_at(5)
+    play(mut playback, article_chunks())
+    assert playback.chunk_index == 0
+}
+
+test "sentence jumps land on sentence starts and pause" {
+    let playback = playing_at(1)
+    next_sentence(mut playback, article_words(), article_chunks())
+    assert playback.chunk_index == 3
+    assert playback.is_playing == 0
+    previous_sentence(mut playback, article_words(), article_chunks())
+    assert playback.chunk_index == 0
+}
+
+test "sentence jumps in an empty article stay at the start" {
+    let words: [Word] = []
+    let chunks: [Chunk] = []
+    let playback = playing_at(0)
+    previous_sentence(mut playback, words, chunks)
+    assert playback.chunk_index == 0
+    next_sentence(mut playback, words, chunks)
+    assert playback.chunk_index == 0
+}
+
+test "seeking outside the article lands on the nearest end" {
+    let playback = playing_at(2)
+    assert seek_to(mut playback, article_words(), article_chunks(), -5.0) == 1
+    assert playback.chunk_index == 0
+    assert seek_to(mut playback, article_words(), article_chunks(), 1000000000.0) == 1
+    assert playback.chunk_index == 4
+}
+
+test "reading time and progress count words" {
+    let playback = playing_at(2)
+    assert current_word_index(playback, article_words(), article_chunks()) == 2
+    assert seconds_elapsed(playback, article_words(), article_chunks()) == 1.0
+    assert seconds_remaining(playback, article_words(), article_chunks()) == 1.0
+    assert progress_percent(playback, article_words(), article_chunks()) == 40.0
+}
+
+test "the context range covers the current sentence" {
+    let playback = playing_at(3)
+    let range: [u32; 4] = [0; 4]
+    assert context_range(playback, article_words(), article_chunks(), mut range) == 1
+    assert range[0] == 3
+    assert range[1] == 5
+    assert range[2] == 3
+    assert range[3] == 3
+}
+
+test "there is no context past the end" {
+    let playback = playing_at(5)
+    let range: [u32; 4] = [0; 4]
+    assert context_range(playback, article_words(), article_chunks(), mut range) == 0
+}
