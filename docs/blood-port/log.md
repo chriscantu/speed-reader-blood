@@ -130,8 +130,8 @@ The Swift tests can't run against Blood, so they were translated, which is weake
 | Settings storage | 47 of 62 | 5 | 4 | 0 | 0 | B10, B11 | None |
 | Onboarding rules | 24 of 25 | 2 | 1, a function the tests couldn't see | 0 | 0 | None | None |
 | Settings screen | None. The Swift app has no unit tests for it | 24 | 4 | 7 | 1, two layout bugs found in the real window | B12 to B15 | A5, A6 |
-| Setup screen and Safari button | None. The Swift app has only UI tests for it | 5 | 2 | 2 | 0 so far; not yet checked by the user | B16, B17 | None |
-| Walkthrough | None. The Swift app has only UI tests for it | 6 | 0 | 0 | 0 so far; not yet checked by the user | None | None |
+| Setup screen and Safari button | None. The Swift app has only UI tests for it | 5 | 2 | 2 | 0. All user checks passed | B16, B17 | None |
+| Walkthrough | None. The Swift app has only UI tests for it | 6 | 0 | 0 | 0. All user checks passed | None | None |
 
 **Build times**, in seconds, median of 3. They include Blood's UI library, which the engine doesn't use.
 
