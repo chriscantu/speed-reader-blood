@@ -6,6 +6,32 @@ One row per ported piece, filled in as the work happens. The counting rules are 
 **Read this with the results:** Blood ships a guide written for AI coding agents, and the AI used
 it. The log measures "AI plus that guide", not AI working from memory.
 
+## Decision: no migration for now
+
+**2026-12-28:** SpeedReader stays in Swift and JavaScript. This port stays as an experiment, and Blood is
+worth checking again as it develops.
+
+**Why:** the port works, but it would be harder to support than the original. Reliability, testing and
+debugging matter more here than speed.
+
+- **The connecting code is a risk.** Blood and JavaScript share memory by position, and no compiler checks
+  that both sides agree. The original has no such layer.
+- **Crashes in the browser build are hard to trace.** With the same bug put in both engines, JavaScript
+  named the file and line. Blood's WebAssembly build only said "Unreachable code should not be executed".
+  Blood's own tests did name the file and line. This was run in Bun, not Safari.
+- **Blood 0.0.25 is pre-alpha.** The port ran into 19 Blood problems (B1 to B19).
+
+**Reconsider if most of these become true:**
+
+1. A crash in the WebAssembly build names the Blood file and line.
+2. Blood generates the JavaScript connecting code.
+3. Blood is out of pre-alpha and says what it will keep compatible.
+4. Code that passes `blood check` and the tests also passes the full build.
+5. The UI library's accessibility gaps are fixed. This matters only for the app window.
+
+**How to check:** build this port with the new Blood version, run its tests, repeat the crash comparison,
+and see which of B1 to B19 are gone.
+
 ## Engine stage summary
 
 The reading engine is ported. All 167 original tests pass, unmodified, against it.
