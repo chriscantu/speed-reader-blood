@@ -1,4 +1,4 @@
-.PHONY: test-js test-swift test-all lint-js lint-swift lint-all ci test-regression test-regression-baseline test-regression-blood build-blood-engine test-blood
+.PHONY: test-js test-swift test-all lint-js lint-swift lint-all ci test-regression test-regression-baseline test-regression-blood build-blood-engine test-blood setup-blood-window build-blood-window test-blood-window
 
 test-js:
 	bun test tests/js/*.test.js
@@ -49,3 +49,14 @@ test-blood: build-blood-engine
 	cd blood/engine && blood test
 	bun test --preload ./tests/blood/redirect.js $(BLOOD_PORTED_TESTS) tests/blood/redirect-proof.test.js
 	bun test tests/blood/comparison.test.js tests/blood/engine-loader.test.js tests/blood/reader-count.test.js
+
+setup-blood-window:
+	bun run scripts/setup-blood-ui.ts
+
+build-blood-window: setup-blood-window
+	mkdir -p build/blood-window
+	cd build/blood-workspace && blood build speedreader.main -o ../blood-window/SpeedReader
+
+test-blood-window: setup-blood-window
+	bun test tests/blood/setup-blood-ui.test.ts
+	cd build/blood-workspace && blood test apps/speedreader

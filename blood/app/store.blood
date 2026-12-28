@@ -1,0 +1,186 @@
+/// Reads and writes the settings that macOS shares between the app and its Safari extension.
+namespace speedreader
+
+const WPM_KEY: std.ffi.CStr = c"sr_wpm"
+const FONT_KEY: std.ffi.CStr = c"sr_font"
+const FONT_SIZE_KEY: std.ffi.CStr = c"sr_fontSize"
+const PUNCTUATION_PAUSE_KEY: std.ffi.CStr = c"sr_punctuationPause"
+const ALIGNMENT_KEY: std.ffi.CStr = c"sr_alignment"
+const CHUNK_SIZE_KEY: std.ffi.CStr = c"sr_chunkSize"
+const PAPER_KEY: std.ffi.CStr = c"sr_paper"
+const MIGRATED_KEY: std.ffi.CStr = c"sr_migratedToPaper"
+/// Old versions saved a light or dark theme here instead of a paper.
+const THEME_KEY: std.ffi.CStr = c"sr_theme"
+
+const UTF8: u64 = 4
+
+@derive(Copy) pub struct NsNumber {}
+@derive(Copy) pub struct NsBundle {}
+
+/// An allocated object that its `init` method has yet to take over. It has no owner to release it.
+@derive(Copy) @repr(transparent) pub struct Allocated { priv raw: u64 }
+
+/// An open settings store. `with_store` owns the macOS object and releases it.
+@derive(Copy) @repr(transparent) pub struct Store { priv raw: u64 }
+
+pub extern service Cocoa {
+    @objc_class("NSUserDefaults") fn defaults_class() -> objc.ObjcClass
+    @objc_class("NSString") fn string_class() -> objc.ObjcClass
+    @objc_class("NSNumber") fn number_class() -> objc.ObjcClass
+    @objc_class("NSBundle") fn bundle_class() -> objc.ObjcClass
+    @objc("mainBundle") fn main_bundle(class: objc.ObjcClass) -> objc.Id<NsBundle>
+    @objc("bundlePath") fn bundle_path(b: objc.Id<NsBundle>) -> objc.Id<objc.NsString>
+    @objc("pathForResource:ofType:") fn resource_path(b: objc.Id<NsBundle>, name: objc.Id<objc.NsString>, kind: objc.Id<objc.NsString>) -> Option<objc.Id<objc.NsString>>
+    @objc("alloc") fn alloc(class: objc.ObjcClass) -> Allocated
+    @objc("initWithSuiteName:") fn init_suite(d: Allocated, name: objc.Id<objc.NsString>) -> Option<Store>
+    @objc("release") fn close(d: Store)
+    @objc("standardUserDefaults") fn standard(class: objc.ObjcClass) -> Store
+    @objc("removePersistentDomainForName:") fn erase(d: Store, name: objc.Id<objc.NsString>)
+    @objc("stringWithUTF8String:") fn string(class: objc.ObjcClass, text: std.ffi.CStr) -> objc.Id<objc.NsString>
+    @objc("getCString:maxLength:encoding:") fn copy_text(s: objc.Id<objc.NsString>, mut out: [u8], encoding: u64) -> bool
+    @objc("isKindOfClass:") fn is_kind(o: objc.Id<NsNumber>, class: objc.ObjcClass) -> bool
+    @objc("doubleValue") fn double_value(n: objc.Id<NsNumber>) -> f64
+    /// Typed as a number for `double_value`. Check it with `is_kind` first.
+    @objc("objectForKey:") fn object(d: Store, key: objc.Id<objc.NsString>) -> Option<objc.Id<NsNumber>>
+    @objc("stringForKey:") fn text(d: Store, key: objc.Id<objc.NsString>) -> Option<objc.Id<objc.NsString>>
+    @objc("setInteger:forKey:") fn set_integer(d: Store, value: i64, key: objc.Id<objc.NsString>)
+    @objc("setDouble:forKey:") fn set_double(d: Store, value: f64, key: objc.Id<objc.NsString>)
+    @objc("setBool:forKey:") fn set_bool(d: Store, value: bool, key: objc.Id<objc.NsString>)
+    @objc("setObject:forKey:") fn set_text(d: Store, value: objc.Id<objc.NsString>, key: objc.Id<objc.NsString>)
+    @objc("removeObjectForKey:") fn remove(d: Store, key: objc.Id<objc.NsString>)
+}
+
+/// Everything `main` and the tests provide so the store works.
+pub bundle MacSettings = {
+    Cocoa, objc.Runtime, objc.DarwinAutoreleasePool
+}
+
+fn with_string<R: ?Discard>(text: std.ffi.CStr, f: |objc.Id<objc.NsString>| -> R from { f }) -> R needs { Cocoa, objc.AutoreleasePool } {
+    let string = Cocoa.string(Cocoa.string_class(), text)
+    defer objc.end_autoreleased(move string)
+    f(string)
+}
+
+/// Runs `f` with the store that macOS keeps for `suite`. Returns false if macOS refuses to open it.
+pub fn with_store(suite: std.ffi.CStr, f: |Store| -> () from { f }) -> bool needs { Cocoa, objc.AutoreleasePool } {
+    let opened = with_string(suite) { name => Cocoa.init_suite(Cocoa.alloc(Cocoa.defaults_class()), name) }
+    match opened {
+        .Some(store) => {
+            f(store)
+            Cocoa.close(store)
+            true
+        }
+        .None => false
+    }
+}
+
+/// Deletes everything saved in `suite`.
+pub fn erase(store: Store, suite: std.ffi.CStr) needs { Cocoa, objc.AutoreleasePool } {
+    with_string(suite) { name => Cocoa.erase(store, name) }
+}
+
+/// `None` if nothing is saved or the value isn't a number.
+pub fn Store.number(store: Store, key: std.ffi.CStr) -> Option<f64> needs { Cocoa, objc.AutoreleasePool } {
+    with_string(key) { k =>
+        match Cocoa.object(store, k) {
+            .Some(value) => {
+                defer objc.end_autoreleased(move value)
+                if Cocoa.is_kind(value, Cocoa.number_class()) { .Some(Cocoa.double_value(value)) } else { .None }
+            }
+            .None => .None
+        }
+    }
+}
+
+/// `None` if nothing is saved or the value isn't a whole number, like Swift's `as? Int`.
+pub fn Store.whole_number(store: Store, key: std.ffi.CStr) -> Option<i64> needs { Cocoa, objc.AutoreleasePool } {
+    match store.number(key) {
+        .Some(n) => if std.f64.floor(n) == n { .Some(n.to_i64()) } else { .None }
+        .None => .None
+    }
+}
+
+/// `None` if nothing is saved or the value isn't yes or no, like Swift's `as? Bool`.
+pub fn Store.flag(store: Store, key: std.ffi.CStr) -> Option<bool> needs { Cocoa, objc.AutoreleasePool } {
+    match store.whole_number(key) { .Some(1) => .Some(true), .Some(0) => .Some(false), _ => .None }
+}
+
+/// `None` if the text is longer than 1,023 bytes, which is also the longest path macOS allows.
+fn copied_text(value: objc.Id<objc.NsString>) -> Option<str> needs { Cocoa } {
+    let bytes: [u8; 1024] = [0; 1024]
+    if !Cocoa.copy_text(value, mut bytes, UTF8) { return .None }
+    let length: u64 = 0
+    while length < bytes.len() && bytes[length] != 0 { length += 1 }
+    try { .Some(std.text.from_utf8_slice(bytes[0..length])?) } catch { std.Malformed { .. } => .None }
+}
+
+/// `None` if nothing is saved, or the text is longer than any name the app saves.
+pub fn Store.text(store: Store, key: std.ffi.CStr) -> Option<str> needs { Cocoa, objc.AutoreleasePool } {
+    with_string(key) { k =>
+        match Cocoa.text(store, k) {
+            .Some(value) => {
+                defer objc.end_autoreleased(move value)
+                copied_text(value)
+            }
+            .None => .None
+        }
+    }
+}
+
+pub fn Store.set_whole_number(store: Store, key: std.ffi.CStr, value: i64) needs { Cocoa, objc.AutoreleasePool } {
+    with_string(key) { k => Cocoa.set_integer(store, value, k) }
+}
+
+pub fn Store.set_seconds(store: Store, key: std.ffi.CStr, value: f64) needs { Cocoa, objc.AutoreleasePool } {
+    with_string(key) { k => Cocoa.set_double(store, value, k) }
+}
+
+pub fn Store.set_flag(store: Store, key: std.ffi.CStr, value: bool) needs { Cocoa, objc.AutoreleasePool } {
+    with_string(key) { k => Cocoa.set_bool(store, value, k) }
+}
+
+pub fn Store.set_text(store: Store, key: std.ffi.CStr, value: str) needs { Cocoa, objc.AutoreleasePool } {
+    // Only text with a zero byte is refused, and the app never saves any.
+    provide { std.mem.Arena } {
+        let text = std.ffi.CStr.from_str(value) ?? c""
+        with_string(key) { k => with_string(text) { v => Cocoa.set_text(store, v, k) } }
+    }
+}
+
+pub fn Store.remove(store: Store, key: std.ffi.CStr) needs { Cocoa, objc.AutoreleasePool } {
+    with_string(key) { k => Cocoa.remove(store, k) }
+}
+
+/// Runs once per store: turns the light or dark theme of old versions into a paper.
+pub fn migrate_theme_to_paper(store: Store) needs { Cocoa, objc.AutoreleasePool } {
+    if store.flag(MIGRATED_KEY) == .Some(true) { return }
+    store.set_text(PAPER_KEY, Paper.from_theme(store.text(THEME_KEY)).saved_name())
+    store.set_flag(MIGRATED_KEY, true)
+    store.remove(THEME_KEY)
+}
+
+pub fn load_settings(store: Store) -> Settings needs { Cocoa, objc.AutoreleasePool } {
+    migrate_theme_to_paper(store)
+    let defaults = Settings.defaults()
+    Settings {
+        wpm: clamp_wpm(store.whole_number(WPM_KEY) ?? defaults.wpm)
+        font: ReaderFont.from_saved(store.text(FONT_KEY) ?? "") ?? defaults.font
+        paper: Paper.from_saved(store.text(PAPER_KEY) ?? "") ?? defaults.paper
+        font_size: clamp_font_size(store.whole_number(FONT_SIZE_KEY) ?? defaults.font_size)
+        punctuation_pause: store.flag(PUNCTUATION_PAUSE_KEY) ?? defaults.punctuation_pause
+        alignment: Alignment.from_saved(store.text(ALIGNMENT_KEY) ?? "") ?? defaults.alignment
+        chunk_size: clamp_chunk_size(store.whole_number(CHUNK_SIZE_KEY) ?? defaults.chunk_size)
+    }
+}
+
+pub fn save_setting(store: Store, change: Change) needs { Cocoa, objc.AutoreleasePool } {
+    match change {
+        .Wpm { to } => store.set_whole_number(WPM_KEY, to)
+        .Font { to } => store.set_text(FONT_KEY, to.saved_name())
+        .Paper { to } => store.set_text(PAPER_KEY, to.saved_name())
+        .FontSize { to } => store.set_whole_number(FONT_SIZE_KEY, to)
+        .PunctuationPause { to } => store.set_flag(PUNCTUATION_PAUSE_KEY, to)
+        .Alignment { to } => store.set_text(ALIGNMENT_KEY, to.saved_name())
+        .ChunkSize { to } => store.set_whole_number(CHUNK_SIZE_KEY, to)
+    }
+}

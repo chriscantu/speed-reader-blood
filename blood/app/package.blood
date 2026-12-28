@@ -1,0 +1,21 @@
+/// SpeedReader's macOS window: settings, first-run setup and the Safari walkthrough.
+Package {
+    name: "speedreader"
+    entry: "speedreader.main"
+    deps: [
+        Dep { name: "ui", allow_ffi: true },
+        Dep { name: "ui.app", allow_ffi: true },
+        Dep { name: "objc", allow_ffi: true },
+    ]
+    ffi: Ffi {
+        symbols: [
+            "NSUserDefaults", "NSString", "NSNumber", "NSBundle", "mainBundle", "pathForResource:ofType:", "bundlePath", "alloc", "release", "initWithSuiteName:", "standardUserDefaults",
+            "removePersistentDomainForName:", "stringWithUTF8String:", "getCString:maxLength:encoding:",
+            "isKindOfClass:", "doubleValue", "objectForKey:", "stringForKey:", "setInteger:forKey:",
+            "setDouble:forKey:", "setBool:forKey:", "setObject:forKey:", "removeObjectForKey:",
+            "SFSafariApplication", "showPreferencesForExtensionWithIdentifier:completionHandler:", "localizedDescription",
+            "_Block_copy", "pipe",
+        ]
+        macos: Link { frameworks: ["Foundation", "SafariServices"] }
+    }
+}

@@ -1,0 +1,55 @@
+/// Finds the app's own files, and loads the reader's fonts so the preview can show them.
+namespace speedreader
+
+/// macOS doesn't list New York by name, so it's loaded from its file.
+const NEW_YORK_FILE: str = "/System/Library/Fonts/NewYork.ttf"
+
+/// The font name or file to load. `None` for the system font, which is always there, and for a
+/// file that's missing from the app.
+fn ReaderFont.source(font: ReaderFont) -> Option<str> needs { Cocoa, objc.AutoreleasePool } {
+    match font {
+        .System => .None
+        .OpenDyslexic => bundled_font(c"OpenDyslexic-Regular", c"otf")
+        .NewYork => .Some(NEW_YORK_FILE)
+        .Georgia => .Some("Georgia")
+        .Menlo => .Some("Menlo")
+    }
+}
+
+/// The path of a font in the app's resources.
+fn bundled_font(name: std.ffi.CStr, kind: std.ffi.CStr) -> Option<str> needs { Cocoa, objc.AutoreleasePool } {
+    let bundle = Cocoa.main_bundle(Cocoa.bundle_class())
+    defer objc.end_autoreleased(move bundle)
+    with_string(name) { n => with_string(kind) { k =>
+        match Cocoa.resource_path(bundle, n, k) {
+            .Some(path) => {
+                defer objc.end_autoreleased(move path)
+                copied_text(path)
+            }
+            .None => .None
+        }
+    } }
+}
+
+/// Where the running app is, or an empty string if its path is too long.
+pub fn app_path() -> str needs { Cocoa, objc.AutoreleasePool } {
+    let bundle = Cocoa.main_bundle(Cocoa.bundle_class())
+    defer objc.end_autoreleased(move bundle)
+    let path = Cocoa.bundle_path(bundle)
+    defer objc.end_autoreleased(move path)
+    copied_text(path) ?? ""
+}
+
+/// Loads every font into `window` and returns the ones that couldn't be loaded.
+pub fn load_fonts(mut window: ui.Window) -> Vec<ReaderFont> needs { ui.WindowHost, Cocoa, objc.AutoreleasePool } {
+    let missing: Vec<ReaderFont> = []
+    for font in FONTS {
+        if font == .System { continue }
+        let loaded = match font.source() {
+            .Some(source) => window.font(font.face(), source, 0u8)
+            .None => false
+        }
+        if !loaded { missing.push(font) }
+    }
+    missing
+}

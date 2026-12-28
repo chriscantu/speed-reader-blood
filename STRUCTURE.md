@@ -54,6 +54,7 @@ ios-speed-reader/
 │   └── SpeedReader.xcodeproj           # Xcode project file
 │
 ├── blood/                              # Blood port experiment (see docs/blood-port/)
+│   ├── app/                            # macOS app window in Blood, with its tests
 │   ├── engine/                         # Reading engine in Blood, with its tests
 │   └── web/                            # Wrappers named like the originals, plus the engine loader
 │

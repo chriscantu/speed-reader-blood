@@ -45,7 +45,7 @@ SpeedReader to Blood with an AI doing the coding, and records how it goes.
 |---|---|
 | Does Blood's WebAssembly load in Safari pages? | Yes, on wikipedia.org and on github.com, which has strict security rules |
 | Can a Blood app carry the Safari extension? | Yes, signed with a development certificate |
-| Can a Blood app share settings with the extension? | **Not tested.** Stage 2 starts with this |
+| Can a Blood app share settings with the extension? | Yes, both ways, through the shared settings group |
 
 ## Approaches
 

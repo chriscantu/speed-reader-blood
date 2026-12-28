@@ -1,0 +1,123 @@
+/// What the window shows, and what each control does to it.
+namespace speedreader
+
+const WPM_STEP: i64 = 25
+const FONT_SIZE_STEP: i64 = 2
+const WALKTHROUGH_STEPS: i64 = 4
+
+@derive(Copy, Eq, Show) pub enum Menu { Font, Paper, Alignment }
+
+pub struct AppState {
+    pub settings: Settings
+    pub onboarding: Onboarding
+    /// False when the store shared with the Safari extension can't be opened.
+    pub sync_available: bool = true
+    pub open_menu: Option<Menu> = .None
+    /// Fonts that macOS couldn't load, so the preview can't show them.
+    pub missing_fonts: Vec<ReaderFont> = []
+    /// The walkthrough step on screen, counted from 0.
+    pub step: i64 = 0
+    /// Why Safari's settings couldn't be opened. Shown until it's dismissed.
+    pub safari_error: Option<str> = .None
+    /// Where the app is, so the walkthrough can show its real icon.
+    pub app_path: str = ""
+}
+
+@derive(Copy, Eq, Show)
+pub enum Msg {
+    Set { change: Change }
+    StepWpm { up: bool }
+    StepFontSize { up: bool }
+    ToggleMenu { menu: Menu }
+    CloseMenu
+    ScrollPage { down: bool }
+    Replay
+    OpenSafari
+    /// Safari sent an error through the pipe.
+    SafariAnswered
+    DismissSafariError
+    EnableDone
+    NextStep
+    PreviousStep
+    FinishWalkthrough
+}
+
+/// Work that reaches outside the window. `main` carries it out.
+@derive(Copy, Eq, Show)
+pub enum Effect {
+    Save { change: Change }
+    ScrollPage { down: bool }
+    Replay
+    OpenSafari
+    ReadSafariError
+    CompleteEnable
+    CompleteWalkthrough
+    RecordStep { step: i64 }
+}
+
+/// Updates the state for one message and returns the work that's left to do.
+pub fn apply(mut app: AppState, msg: Msg) -> Vec<Effect> {
+    match msg {
+        .Set { change } => {
+            app.open_menu = .None
+            change_setting(mut app, change)
+        }
+        .StepWpm { up } => change_setting(mut app, .Wpm { to: stepped(app.settings.wpm, WPM_STEP, up) })
+        .StepFontSize { up } => change_setting(mut app, .FontSize { to: stepped(app.settings.font_size, FONT_SIZE_STEP, up) })
+        .ToggleMenu { menu } => {
+            app.open_menu = if app.open_menu == .Some(menu) { .None } else { .Some(menu) }
+            []
+        }
+        .CloseMenu => {
+            app.open_menu = .None
+            []
+        }
+        .ScrollPage { down } => [Effect.ScrollPage { down }]
+        .Replay => {
+            app.step = 0
+            [Effect.Replay]
+        }
+        .OpenSafari => [Effect.OpenSafari]
+        .SafariAnswered => [Effect.ReadSafariError]
+        .DismissSafariError => {
+            app.safari_error = .None
+            []
+        }
+        .EnableDone => {
+            app.step = 0
+            [Effect.CompleteEnable]
+        }
+        .NextStep => go_to_step(mut app, app.step + 1)
+        .PreviousStep => go_to_step(mut app, app.step - 1)
+        .FinishWalkthrough => {
+            if app.onboarding.replaying {
+                dismiss_replay(mut app.onboarding)
+                return []
+            }
+            [Effect.CompleteWalkthrough]
+        }
+    }
+}
+
+priv fn stepped(value: i64, step: i64, up: bool) -> i64 { if up { value + step } else { value - step } }
+
+/// Saves nothing when the value stays the same, such as a button pressed at its limit.
+priv fn change_setting(mut app: AppState, change: Change) -> Vec<Effect> {
+    let before = app.settings
+    let saved = set_setting(mut app.settings, change)
+    if app.settings == before { return [] }
+    [Effect.Save { change: saved }]
+}
+
+priv fn go_to_step(mut app: AppState, step: i64) -> Vec<Effect> {
+    if step < 0 || step >= WALKTHROUGH_STEPS { return [] }
+    app.step = step
+    if app.onboarding.replaying { return [] }
+    [Effect.RecordStep { step }]
+}
+
+/// `reason` is empty if Safari gave no reason, or one too long to show.
+pub fn show_safari_error(mut app: AppState, reason: str) {
+    let shown = if reason == "" { "Safari didn't say why." } else { reason }
+    app.safari_error = .Some("Could not open Safari settings: ${shown}")
+}

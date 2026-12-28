@@ -1,0 +1,78 @@
+/// Opens Safari's settings at this extension. Safari answers on another thread, so any error comes
+/// back through a pipe that the window's loop waits on.
+namespace speedreader
+
+const EXTENSION_ID: std.ffi.CStr = c"com.chriscantu.SpeedReaderBlood.SpeedReaderExtension"
+
+/// The error Safari passes to the callback. Only valid while the callback runs.
+@derive(Copy) @repr(transparent) pub struct NsError { priv raw: u64 }
+
+pub extern service Safari {
+    @objc_class("SFSafariApplication") fn app_class() -> objc.ObjcClass
+    @objc("showPreferencesForExtensionWithIdentifier:completionHandler:")
+    fn show(class: objc.ObjcClass, id: objc.Id<objc.NsString>, done: objc.ObjcBlock<fn(Option<NsError>) -> ()>)
+    @objc_block("repeatable") fn callback(f: (Option<NsError>) -> ()) -> objc.ObjcBlock<fn(Option<NsError>) -> ()>
+    @objc("localizedDescription") fn describe(e: NsError) -> objc.Id<objc.NsString>
+}
+
+/// The two ends of a pipe, in the order that C's `pipe` fills them in.
+@derive(Copy) @repr(C) pub struct ErrorLine { read_end: i32, write_end: i32 }
+
+pub extern service Pipes {
+    fn pipe(mut ends: ErrorLine) -> i32 fails { std.os.Errno } = "pipe"
+}
+
+pub bundle SafariCalls = {
+    Safari, Pipes, std.os.Libc, objc.BlockSys, objc.DarwinBlockRuntime
+}
+
+/// Each message ends with a zero byte, so messages that arrive together stay apart. Reading never waits,
+/// because a wait would freeze the window.
+///
+/// `None` if macOS has no room for another pipe. Safari's errors then go unseen, but its settings still open.
+pub fn open_error_line() -> Option<ErrorLine> needs { Pipes, std.os.Libc } {
+    let line = ErrorLine { read_end: 0, write_end: 0 }
+    try {
+        let _ = Pipes.pipe(mut line)?
+        let _ = std.os.Libc.fcntl(line.read_end, std.os.F_SETFL, std.os.O_NONBLOCK)?
+        .Some(line)
+    } catch { std.os.Errno { .. } => .None }
+}
+
+/// Runs on Safari's thread. If the write fails, there's nowhere left to report it.
+fn send_error(line: ErrorLine, message: str) needs { std.os.Libc } {
+    let bytes = std.bytes.of_str(message)
+    bytes.push(0)
+    try { std.os.write_raw_all(line.write_end, bytes.view_of())? } catch { std.os.Errno { .. } => () }
+}
+
+/// The last error that has arrived, or `None` if there isn't one.
+pub fn receive_error(line: ErrorLine) -> Option<str> needs { std.os.Libc } {
+    let bytes: [u8; 4096] = [0; 4096]
+    try {
+        let count = std.os.Libc.read(line.read_end, mut bytes)?.to_u64()
+        if count == 0 { return .None }
+        let end = count - 1
+        let start = end
+        while start > 0 && bytes[start - 1] != 0 { start -= 1 }
+        .Some(std.text.from_utf8_lossy(bytes[start..end]))
+    } catch { std.os.Errno { .. } => .None }
+}
+
+pub fn open_safari_settings(line: Option<ErrorLine>) needs { SafariCalls, Cocoa, objc.AutoreleasePool } {
+    with_string(EXTENSION_ID) { id =>
+        let done = Safari.callback() { error =>
+            if error is .Some(e) && line is .Some(l) { report(e, l) }
+        }
+        defer objc.block_release(move done)
+        Safari.show(Safari.app_class(), id, done)
+    }
+}
+
+fn report(error: NsError, line: ErrorLine) needs { Safari, std.os.Libc, Cocoa, objc.AutoreleasePool } {
+    objc.with_autorelease_pool() {
+        let description = Safari.describe(error)
+        defer objc.end_autoreleased(move description)
+        send_error(line, copied_text(description) ?? "")
+    }
+}

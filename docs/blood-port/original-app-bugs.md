@@ -26,6 +26,7 @@ original code first.
 | 8 | Left and right arrow keys can't move the reading-position slider. The code checks whether the slider has focus, but the closed shadow root hides that, so the keys always jump by sentence. | `rsvp/overlay.js`, `_boundKeyHandler` | Read it |
 | 9 | On macOS, the "Settings Sync Unavailable" message gives the iOS path (Settings → Apps → SpeedReader). | `Views/SettingsView.swift` | Read it |
 | 10 | Safari 27.3's [Adaptive Dark Mode](https://webkit.org/blog/18541/introducing-adaptive-dark-mode/) recolors the reader, so the paper you chose isn't the one you see. The likely cause is that the reader never declares its color scheme; WebKit documents `color-scheme: light only` as the way for an element to opt out. A fix isn't tested yet. Filed as [speed-reader#67](https://github.com/chriscantu/speed-reader/issues/67). | `rsvp/overlay.css`, the `:host([data-paper=...])` rules | Seen by the user in Safari; cause found by reading |
+| 11 | In a short browser window, the reader's card runs past the top and bottom edges and can't be scrolled, so some controls can't be reached. The card has no height limit. | `rsvp/overlay.css`, `.sr-card` | Seen in the Blood version, which uses the same stylesheet |
 
 ## Questions, not clear bugs
 

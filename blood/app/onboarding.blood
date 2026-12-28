@@ -1,0 +1,87 @@
+/// First-run setup: which screen comes next, and what gets saved along the way.
+/// Must match OnboardingPhase.swift and OnboardingCoordinator.swift.
+namespace speedreader
+
+const PHASE_KEY: std.ffi.CStr = c"sr_onboardingPhase"
+/// Old versions saved only this yes or no.
+const LEGACY_COMPLETED_KEY: std.ffi.CStr = c"hasCompletedOnboarding"
+const LAST_STEP_KEY: std.ffi.CStr = c"sr_walkthrough_lastStep_macos"
+const COMPLETED_AT_KEY: std.ffi.CStr = c"sr_walkthrough_completedAt"
+const REPLAYS_KEY: std.ffi.CStr = c"sr_walkthrough_replays"
+
+@derive(Copy, Eq, Show) pub enum Phase { EnableExtension, SafariWalkthrough, Completed }
+
+pub fn Phase.saved_name(phase: Phase) -> str {
+    match phase {
+        .EnableExtension => "enableExtension"
+        .SafariWalkthrough => "safariWalkthrough"
+        .Completed => "completed"
+    }
+}
+
+pub fn Phase.from_saved(name: str) -> Option<Phase> {
+    match name {
+        "enableExtension" => .Some(.EnableExtension)
+        "safariWalkthrough" => .Some(.SafariWalkthrough)
+        "completed" => .Some(.Completed)
+        _ => .None
+    }
+}
+
+@derive(Copy, Eq, Show)
+pub struct Onboarding {
+    pub phase: Phase
+    /// The user opened the walkthrough again from the settings screen.
+    pub replaying: bool = false
+}
+
+pub fn Onboarding.shows_onboarding(onboarding: Onboarding) -> bool { onboarding.phase != .Completed }
+
+priv fn saved_phase(store: Store) -> Phase needs { Cocoa, objc.AutoreleasePool } {
+    Phase.from_saved(store.text(PHASE_KEY) ?? "") ?? .EnableExtension
+}
+
+priv fn save_phase(store: Store, phase: Phase) needs { Cocoa, objc.AutoreleasePool } {
+    store.set_text(PHASE_KEY, phase.saved_name())
+}
+
+pub fn load_onboarding(store: Store) -> Onboarding needs { Cocoa, objc.AutoreleasePool } {
+    let finished_in_old_version = store.text(PHASE_KEY) is .None && store.flag(LEGACY_COMPLETED_KEY) == .Some(true)
+    if finished_in_old_version { save_phase(store, .Completed) }
+    Onboarding { phase: saved_phase(store) }
+}
+
+pub fn complete_enable_extension(mut onboarding: Onboarding, store: Store) needs { Cocoa, objc.AutoreleasePool } {
+    if onboarding.phase != .EnableExtension { return }
+    onboarding.phase = .SafariWalkthrough
+    save_phase(store, .SafariWalkthrough)
+}
+
+/// `now` is in seconds since 1970.
+pub fn complete_walkthrough(mut onboarding: Onboarding, store: Store, now: f64) needs { Cocoa, objc.AutoreleasePool } {
+    if onboarding.phase != .SafariWalkthrough { return }
+    onboarding.phase = .Completed
+    mark_walkthrough_completed(store, now)
+}
+
+priv fn mark_walkthrough_completed(store: Store, now: f64) needs { Cocoa, objc.AutoreleasePool } {
+    store.set_seconds(COMPLETED_AT_KEY, now)
+    save_phase(store, .Completed)
+}
+
+pub fn replay_walkthrough(mut onboarding: Onboarding, store: Store) needs { Cocoa, objc.AutoreleasePool } {
+    if onboarding.phase != .Completed { return }
+    increment_replay_count(store)
+    onboarding.replaying = true
+}
+
+priv fn increment_replay_count(store: Store) needs { Cocoa, objc.AutoreleasePool } {
+    store.set_whole_number(REPLAYS_KEY, (store.whole_number(REPLAYS_KEY) ?? 0) + 1)
+}
+
+pub fn dismiss_replay(mut onboarding: Onboarding) { onboarding.replaying = false }
+
+/// Saves the walkthrough step the user reached, counted from 0.
+pub fn record_step(store: Store, step: i64) needs { Cocoa, objc.AutoreleasePool } {
+    store.set_whole_number(LAST_STEP_KEY, step)
+}

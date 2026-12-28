@@ -1,0 +1,289 @@
+/// Translated from SettingsTests.swift, keeping its test names. These use the real macOS settings
+/// store, each with a suite of its own. See docs/blood-port/converted-swift-tests.md.
+namespace speedreader
+
+/// Runs `f` with an empty store, then empties it again.
+fn in_empty_store(suite: std.ffi.CStr, f: |Store| -> () from { f }) needs { Cocoa, objc.AutoreleasePool } {
+    objc.with_autorelease_pool() {
+        let opened = with_store(suite) { store =>
+            erase(store, suite)
+            f(store)
+            erase(store, suite)
+        }
+        assert opened
+    }
+}
+
+fn save(store: Store, change: Change) needs { Cocoa, objc.AutoreleasePool } {
+    let settings = load_settings(store)
+    save_setting(store, set_setting(mut settings, change))
+}
+
+test "testAppGroupAvailableWithInjectedDefaults" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.available") { _store => } }
+}
+
+test "testInitClampsWPMBelowMinimum" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.wpm-low") { store =>
+        store.set_whole_number(WPM_KEY, 50)
+        assert load_settings(store).wpm == 100
+    } }
+}
+
+test "testInitClampsWPMAboveMaximum" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.wpm-high") { store =>
+        store.set_whole_number(WPM_KEY, 999)
+        assert load_settings(store).wpm == 600
+    } }
+}
+
+test "testInitClampsFontSizeBelowMinimum" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.size-low") { store =>
+        store.set_whole_number(FONT_SIZE_KEY, 10)
+        assert load_settings(store).font_size == 24
+    } }
+}
+
+test "testInitClampsFontSizeAboveMaximum" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.size-high") { store =>
+        store.set_whole_number(FONT_SIZE_KEY, 200)
+        assert load_settings(store).font_size == 96
+    } }
+}
+
+test "testInitFallsBackForInvalidFontRawValue" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.font-unknown") { store =>
+        store.set_text(FONT_KEY, "comic-sans")
+        assert load_settings(store).font == .System
+    } }
+}
+
+test "testInitFallsBackWhenWPMStoredAsWrongType" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.wpm-text") { store =>
+        store.set_text(WPM_KEY, "not-a-number")
+        assert load_settings(store).wpm == 250
+    } }
+}
+
+test "testInitFallsBackWhenFontSizeStoredAsWrongType" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.size-text") { store =>
+        store.set_text(FONT_SIZE_KEY, "big")
+        assert load_settings(store).font_size == 42
+    } }
+}
+
+test "testInitFallsBackWhenPunctuationPauseStoredAsWrongType" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.pause-text") { store =>
+        store.set_text(PUNCTUATION_PAUSE_KEY, "yes")
+        assert load_settings(store).punctuation_pause
+    } }
+}
+
+test "testSettingsPersistAcrossInstances" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.persist") { store =>
+        save(store, .Wpm { to: 400 })
+        save(store, .Font { to: .OpenDyslexic })
+        save(store, .Paper { to: .Slate })
+        save(store, .FontSize { to: 36 })
+        save(store, .PunctuationPause { to: false })
+        save(store, .Alignment { to: .Center })
+
+        let loaded = load_settings(store)
+        assert loaded.wpm == 400
+        assert loaded.font == .OpenDyslexic
+        assert loaded.paper == .Slate
+        assert loaded.font_size == 36
+        assert !loaded.punctuation_pause
+        assert loaded.alignment == .Center
+    } }
+}
+
+test "testNewYorkFontRoundTrips" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.new-york") { store =>
+        save(store, .Font { to: .NewYork })
+        assert load_settings(store).font == .NewYork
+        assert store.text(FONT_KEY) == .Some("newYork")
+    } }
+}
+
+test "testGeorgiaFontRoundTrips" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.georgia") { store =>
+        save(store, .Font { to: .Georgia })
+        assert load_settings(store).font == .Georgia
+        assert store.text(FONT_KEY) == .Some("georgia")
+    } }
+}
+
+test "testMenloFontRoundTrips" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.menlo") { store =>
+        save(store, .Font { to: .Menlo })
+        assert load_settings(store).font == .Menlo
+        assert store.text(FONT_KEY) == .Some("menlo")
+    } }
+}
+
+test "testAlignmentRoundTrips" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.alignment") { store =>
+        save(store, .Alignment { to: .Center })
+        assert load_settings(store).alignment == .Center
+        assert store.text(ALIGNMENT_KEY) == .Some("center")
+    } }
+}
+
+test "testInitFallsBackForInvalidAlignmentRawValue" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.alignment-unknown") { store =>
+        store.set_text(ALIGNMENT_KEY, "scrambled")
+        assert load_settings(store).alignment == .FocusLock
+    } }
+}
+
+test "testPaperKeyIsNamespaced" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.paper-key") { store =>
+        save(store, .Paper { to: .Black })
+        assert store.text(c"sr_paper") == .Some("black")
+        assert store.flag(c"sr_migratedToPaper") == .Some(true)
+    } }
+}
+
+test "testMigrationMapsLightToWhite" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.theme-light") { store =>
+        store.set_text(THEME_KEY, "light")
+        migrate_theme_to_paper(store)
+        assert store.text(PAPER_KEY) == .Some("white")
+    } }
+}
+
+test "testMigrationMapsDarkToSlate" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.theme-dark") { store =>
+        store.set_text(THEME_KEY, "dark")
+        migrate_theme_to_paper(store)
+        assert store.text(PAPER_KEY) == .Some("slate")
+    } }
+}
+
+test "testMigrationMapsSystemToCream" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.theme-system") { store =>
+        store.set_text(THEME_KEY, "system")
+        migrate_theme_to_paper(store)
+        assert store.text(PAPER_KEY) == .Some("cream")
+    } }
+}
+
+test "testMigrationMapsMissingThemeToCream" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.theme-missing") { store =>
+        migrate_theme_to_paper(store)
+        assert store.text(PAPER_KEY) == .Some("cream")
+    } }
+}
+
+test "testMigrationMapsUnknownThemeToCream" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.theme-unknown") { store =>
+        store.set_text(THEME_KEY, "neon-pink")
+        migrate_theme_to_paper(store)
+        assert store.text(PAPER_KEY) == .Some("cream")
+    } }
+}
+
+test "testMigrationSetsMigratedFlag" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.theme-flag") { store =>
+        store.set_text(THEME_KEY, "light")
+        migrate_theme_to_paper(store)
+        assert store.flag(MIGRATED_KEY) == .Some(true)
+    } }
+}
+
+test "testMigrationDeletesOldThemeKey" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.theme-delete") { store =>
+        store.set_text(THEME_KEY, "dark")
+        migrate_theme_to_paper(store)
+        assert store.text(THEME_KEY) is .None
+    } }
+}
+
+test "testMigrationIsIdempotent" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.theme-twice") { store =>
+        store.set_text(THEME_KEY, "dark")
+        migrate_theme_to_paper(store)
+        store.set_text(PAPER_KEY, "white")
+        migrate_theme_to_paper(store)
+        assert store.text(PAPER_KEY) == .Some("white")
+        assert store.text(THEME_KEY) is .None
+    } }
+}
+
+test "testMigrationSkipsIfAlreadyMigrated" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.theme-skip") { store =>
+        store.set_flag(MIGRATED_KEY, true)
+        store.set_text(THEME_KEY, "dark")
+        migrate_theme_to_paper(store)
+        assert store.text(PAPER_KEY) is .None
+        assert store.text(THEME_KEY) == .Some("dark")
+    } }
+}
+
+test "testDefaultPaperIsCream" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.paper-default") { store =>
+        assert load_settings(store).paper == .Cream
+    } }
+}
+
+test "testSetPaperPersists" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.paper-persist") { store =>
+        save(store, .Paper { to: .Slate })
+        assert load_settings(store).paper == .Slate
+    } }
+}
+
+test "testInitFallsBackForInvalidPaperRawValue" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.paper-unknown") { store =>
+        store.set_flag(MIGRATED_KEY, true)
+        store.set_text(PAPER_KEY, "magenta")
+        assert load_settings(store).paper == .Cream
+    } }
+}
+
+test "testInitRunsMigrationFromLegacyTheme" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.init-migrates") { store =>
+        store.set_text(THEME_KEY, "dark")
+        assert load_settings(store).paper == .Slate
+        assert store.text(THEME_KEY) is .None
+    } }
+}
+
+test "testInitSkipsMigrationWhenAlreadyMigrated" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.init-skips") { store =>
+        store.set_flag(MIGRATED_KEY, true)
+        store.set_text(PAPER_KEY, "white")
+        store.set_text(THEME_KEY, "dark")
+        assert load_settings(store).paper == .White
+    } }
+}
+
+// Not in the Swift tests.
+
+test "settings that were never saved load as the defaults, not 0" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.empty") { store =>
+        assert load_settings(store) == Settings.defaults()
+    } }
+}
+
+test "words per flash are saved, limited, and fall back for text" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.chunk") { store =>
+        save(store, .ChunkSize { to: 3 })
+        assert load_settings(store).chunk_size == 3
+        store.set_whole_number(CHUNK_SIZE_KEY, 9)
+        assert load_settings(store).chunk_size == 3
+        store.set_text(CHUNK_SIZE_KEY, "two")
+        assert load_settings(store).chunk_size == 1
+    } }
+}
+
+test "numbers that Swift wouldn't convert fall back to the defaults" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.inexact") { store =>
+        store.set_seconds(FONT_SIZE_KEY, 50.5)
+        store.set_whole_number(PUNCTUATION_PAUSE_KEY, 2)
+        let loaded = load_settings(store)
+        assert loaded.font_size == 42
+        assert loaded.punctuation_pause
+    } }
+}

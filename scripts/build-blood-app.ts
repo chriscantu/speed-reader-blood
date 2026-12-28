@@ -1,17 +1,18 @@
 #!/usr/bin/env bun
 
-// Builds a renamed copy of SpeedReader for the Blood port experiment, either with the
-// original JavaScript engine (baseline) or with the Blood one. The copy has its own bundle ID
-// and settings store, so testing can't touch the user's installed SpeedReader.
+// Builds a renamed copy of SpeedReader for the Blood port experiment, either with the original
+// JavaScript engine and Swift window (baseline) or with the Blood engine and window. The copy has its
+// own bundle ID and settings store, so testing can't touch the user's installed SpeedReader.
 
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
 
 const REPO_ROOT = resolve(import.meta.dir, "..");
 const OUTPUT_DIR = join(REPO_ROOT, "build/blood-app");
 const BLOOD_WEB_DIR = join(REPO_ROOT, "blood/web");
 const ENGINE_FILE = "engine.wasm";
+const BLOOD_WINDOW = join(REPO_ROOT, "build/blood-window/SpeedReader");
 
 const TEAM_ID = "4AKSB2RDBU";
 const ORIGINAL_BUNDLE_ID = "com.chriscantu.SpeedReader";
@@ -102,6 +103,16 @@ function copyBloodEngine(resourcesDir: string): string[] {
   return files;
 }
 
+export function installWindow(app: string, binary: string): void {
+  if (!existsSync(binary)) {
+    throw new Error(`${binary} is missing. Run "make build-blood-window" first.`);
+  }
+  const program = join(app, "Contents/MacOS/SpeedReader");
+  // macOS can kill a signed program that was overwritten in place, so swap in a new file.
+  cpSync(binary, `${program}.new`);
+  renameSync(`${program}.new`, program);
+}
+
 function findSigningIdentity(): string {
   const identities = run("security", ["find-identity", "-v", "-p", "codesigning"]).split("\n");
   const usable = identities.find((line) => line.includes("Apple Development") && !line.includes("REVOKED"));
@@ -112,6 +123,20 @@ function findSigningIdentity(): string {
 
 function sign(bundle: string, entitlements: string, identity: string): void {
   run("codesign", ["--force", "--sign", identity, "--timestamp=none", "--entitlements", entitlements, bundle]);
+}
+
+function signApp(app: string, sourceDir: string, identity: string): void {
+  sign(app, join(sourceDir, "SpeedReader/SpeedReader.entitlements"), identity);
+  run("codesign", ["--verify", "--deep", "--strict", app]);
+}
+
+/** Swaps the window in an app that's already built, which skips the slow Xcode build. */
+function replaceWindow(): string {
+  const app = join(OUTPUT_DIR, `${VARIANTS.blood.displayName}.app`);
+  if (!existsSync(app)) throw new Error(`${app} is missing. Build it without --window-only first.`);
+  installWindow(app, BLOOD_WINDOW);
+  signApp(app, join(OUTPUT_DIR, "blood-source"), findSigningIdentity());
+  return app;
 }
 
 export function assembleApp(builtApp: string, sourceDir: string, variant: Variant): string {
@@ -131,18 +156,32 @@ export function assembleApp(builtApp: string, sourceDir: string, variant: Varian
   const manifest = JSON.parse(readFileSync(manifestPath, "utf-8")) as Manifest;
   writeFileSync(manifestPath, JSON.stringify(patchManifest(manifest, variant, addedFiles), null, 2));
 
+  if (variant === "blood") installWindow(app, BLOOD_WINDOW);
+
   const identity = findSigningIdentity();
   sign(extension, join(sourceDir, "SpeedReaderExtension/SpeedReaderExtension.entitlements"), identity);
-  sign(app, join(sourceDir, "SpeedReader/SpeedReader.entitlements"), identity);
-  run("codesign", ["--verify", "--deep", "--strict", app]);
+  signApp(app, sourceDir, identity);
   return app;
 }
 
+/** Returns null if the arguments aren't valid. */
+export function parseArguments(args: string[]): { variant: Variant; windowOnly: boolean } | null {
+  const [variant, option, ...extra] = args;
+  if (extra.length > 0 || (variant !== "baseline" && variant !== "blood")) return null;
+  if (option === undefined) return { variant, windowOnly: false };
+  return variant === "blood" && option === "--window-only" ? { variant, windowOnly: true } : null;
+}
+
 function main(): void {
-  const variant = process.argv[2];
-  if (variant !== "baseline" && variant !== "blood") {
-    console.error("Usage: bun run scripts/build-blood-app.ts <baseline|blood>");
+  const options = parseArguments(process.argv.slice(2));
+  if (!options) {
+    console.error("Usage: bun run scripts/build-blood-app.ts <baseline|blood> (blood also takes --window-only)");
     process.exit(1);
+  }
+  const { variant, windowOnly } = options;
+  if (windowOnly) {
+    console.log(`Updated the window in ${replaceWindow()}`);
+    return;
   }
   const sourceDir = copyRenamedSource(variant);
   const builtApp = buildUnsigned(sourceDir, variant);

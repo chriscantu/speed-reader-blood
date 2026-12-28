@@ -1,0 +1,222 @@
+/// Translated from OnboardingCoordinatorTests.swift and OnboardingPhaseTests.swift, keeping their
+/// test names. See docs/blood-port/converted-swift-tests.md.
+namespace speedreader
+
+const FINISH_TIME: f64 = 1766900000.25
+
+fn completed(store: Store) -> Onboarding needs { Cocoa, objc.AutoreleasePool } {
+    save_phase(store, .Completed)
+    load_onboarding(store)
+}
+
+// OnboardingCoordinatorTests.swift
+
+test "testInitWithFreshDefaultsStartsAtEnableExtension" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.fresh") { store =>
+        let onboarding = load_onboarding(store)
+        assert onboarding.phase == .EnableExtension
+        assert onboarding.shows_onboarding()
+    } }
+}
+
+test "testInitMigratesLegacyOnboarding" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.legacy") { store =>
+        store.set_flag(LEGACY_COMPLETED_KEY, true)
+        let onboarding = load_onboarding(store)
+        assert onboarding.phase == .Completed
+        assert !onboarding.shows_onboarding()
+    } }
+}
+
+test "testCompleteEnableExtensionTransitionsToSafariWalkthrough" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.enable") { store =>
+        let onboarding = load_onboarding(store)
+        complete_enable_extension(mut onboarding, store)
+        assert onboarding.phase == .SafariWalkthrough
+        assert onboarding.shows_onboarding()
+    } }
+}
+
+test "testCompleteEnableExtensionPersistsPhase" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.enable-saved") { store =>
+        let onboarding = load_onboarding(store)
+        complete_enable_extension(mut onboarding, store)
+        assert store.text(c"sr_onboardingPhase") == .Some("safariWalkthrough")
+    } }
+}
+
+test "testCompleteEnableExtensionGuardsAgainstWrongPhase" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.enable-guard") { store =>
+        let onboarding = completed(store)
+        complete_enable_extension(mut onboarding, store)
+        assert onboarding.phase == .Completed
+        assert saved_phase(store) == .Completed
+    } }
+}
+
+test "testCompleteWalkthroughTransitionsToCompleted" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.walkthrough") { store =>
+        let onboarding = load_onboarding(store)
+        complete_enable_extension(mut onboarding, store)
+        complete_walkthrough(mut onboarding, store, FINISH_TIME)
+        assert onboarding.phase == .Completed
+        assert !onboarding.shows_onboarding()
+    } }
+}
+
+test "testCompleteWalkthroughWritesTimestamp" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.finish-time") { store =>
+        let onboarding = load_onboarding(store)
+        complete_enable_extension(mut onboarding, store)
+        complete_walkthrough(mut onboarding, store, FINISH_TIME)
+        assert store.number(c"sr_walkthrough_completedAt") == .Some(FINISH_TIME)
+    } }
+}
+
+test "testCompleteWalkthroughGuardsAgainstWrongPhase" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.walkthrough-guard") { store =>
+        let onboarding = load_onboarding(store)
+        complete_walkthrough(mut onboarding, store, FINISH_TIME)
+        assert onboarding.phase == .EnableExtension
+        assert store.number(COMPLETED_AT_KEY) is .None
+    } }
+}
+
+test "testReplayWalkthroughSetsShowingFlag" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.replay") { store =>
+        let onboarding = completed(store)
+        replay_walkthrough(mut onboarding, store)
+        assert onboarding.replaying
+    } }
+}
+
+test "testReplayWalkthroughIncrementsReplayCount" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.replay-count") { store =>
+        let onboarding = completed(store)
+        replay_walkthrough(mut onboarding, store)
+        assert store.whole_number(c"sr_walkthrough_replays") == .Some(1)
+        dismiss_replay(mut onboarding)
+        replay_walkthrough(mut onboarding, store)
+        assert store.whole_number(c"sr_walkthrough_replays") == .Some(2)
+    } }
+}
+
+test "testReplayWalkthroughGuardsAgainstNonCompletedPhase" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.replay-guard") { store =>
+        let onboarding = load_onboarding(store)
+        replay_walkthrough(mut onboarding, store)
+        assert !onboarding.replaying
+        assert store.whole_number(REPLAYS_KEY) is .None
+    } }
+}
+
+test "testDismissReplay" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.replay-dismiss") { store =>
+        let onboarding = completed(store)
+        replay_walkthrough(mut onboarding, store)
+        assert onboarding.replaying
+        dismiss_replay(mut onboarding)
+        assert !onboarding.replaying
+    } }
+}
+
+test "testShouldShowOnboardingTrueForEnableExtension" {
+    assert Onboarding { phase: .EnableExtension }.shows_onboarding()
+}
+
+test "testShouldShowOnboardingTrueForSafariWalkthrough" {
+    assert Onboarding { phase: .SafariWalkthrough }.shows_onboarding()
+}
+
+test "testShouldShowOnboardingFalseForCompleted" {
+    assert !Onboarding { phase: .Completed }.shows_onboarding()
+}
+
+// OnboardingPhaseTests.swift
+
+test "testDefaultPhaseIsEnableExtension" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.phase-default") { store =>
+        assert saved_phase(store) == .EnableExtension
+    } }
+}
+
+test "testWriteAndReadPhase" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.phase-saved") { store =>
+        save_phase(store, .SafariWalkthrough)
+        assert saved_phase(store) == .SafariWalkthrough
+    } }
+}
+
+test "testCompletedPhase" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.phase-completed") { store =>
+        save_phase(store, .Completed)
+        assert saved_phase(store) == .Completed
+        assert store.text(PHASE_KEY) == .Some("completed")
+    } }
+}
+
+test "testMigrationFromLegacyOnboarding" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.phase-legacy") { store =>
+        store.set_flag(c"hasCompletedOnboarding", true)
+        assert load_onboarding(store).phase == .Completed
+        assert saved_phase(store) == .Completed
+    } }
+}
+
+test "testNoMigrationWhenNewKeyExists" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.phase-both") { store =>
+        store.set_flag(LEGACY_COMPLETED_KEY, true)
+        save_phase(store, .SafariWalkthrough)
+        assert load_onboarding(store).phase == .SafariWalkthrough
+    } }
+}
+
+test "testNoMigrationWhenLegacyKeyIsFalse" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.phase-legacy-off") { store =>
+        store.set_flag(LEGACY_COMPLETED_KEY, false)
+        assert load_onboarding(store).phase == .EnableExtension
+    } }
+}
+
+test "testRecordWalkthroughStepMacOS" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.step") { store =>
+        record_step(store, 3)
+        assert store.whole_number(c"sr_walkthrough_lastStep_macos") == .Some(3)
+    } }
+}
+
+test "testMarkWalkthroughCompleted" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.mark-completed") { store =>
+        mark_walkthrough_completed(store, FINISH_TIME)
+        assert store.number(COMPLETED_AT_KEY) == .Some(FINISH_TIME)
+        assert saved_phase(store) == .Completed
+    } }
+}
+
+test "testIncrementReplayCount" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.count") { store =>
+        increment_replay_count(store)
+        assert store.whole_number(REPLAYS_KEY) == .Some(1)
+        increment_replay_count(store)
+        assert store.whole_number(REPLAYS_KEY) == .Some(2)
+    } }
+}
+
+// Not in the Swift tests.
+
+test "quitting during the walkthrough opens it again next time" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.quit") { store =>
+        let onboarding = load_onboarding(store)
+        complete_enable_extension(mut onboarding, store)
+        record_step(store, 2)
+        assert load_onboarding(store).phase == .SafariWalkthrough
+    } }
+}
+
+test "an unknown saved phase starts from the beginning, even after the old version finished" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.phase-unknown") { store =>
+        store.set_flag(LEGACY_COMPLETED_KEY, true)
+        store.set_text(PHASE_KEY, "halfway")
+        assert load_onboarding(store).phase == .EnableExtension
+    } }
+}

@@ -1,0 +1,18 @@
+/// Tests for finding the reader's fonts.
+namespace speedreader
+
+test "each font is loaded by its name or from its file" {
+    provide { MacSettings } { objc.with_autorelease_pool() {
+        assert ReaderFont.System.source() is .None
+        assert ReaderFont.NewYork.source() == .Some("/System/Library/Fonts/NewYork.ttf")
+        assert ReaderFont.Georgia.source() == .Some("Georgia")
+        assert ReaderFont.Menlo.source() == .Some("Menlo")
+    } }
+}
+
+test "a font file that isn't in the app is reported as missing" {
+    // Tests run outside the app, so OpenDyslexic isn't there.
+    provide { MacSettings } { objc.with_autorelease_pool() {
+        assert ReaderFont.OpenDyslexic.source() is .None
+    } }
+}
