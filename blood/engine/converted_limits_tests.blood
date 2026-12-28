@@ -1,0 +1,48 @@
+/// Converted from tests/js/settings-defaults.test.js. See docs/blood-port/converted-tests.md.
+namespace reading_engine
+
+test "clampFontSize: returns value within range unchanged" {
+    assert clamp_font_size(42.0) == 42.0
+    assert clamp_font_size(50.0) == 50.0
+}
+
+test "clampFontSize: clamps below minimum to minimum" {
+    assert clamp_font_size(10.0) == 24.0
+    assert clamp_font_size(0.0) == 24.0
+    assert clamp_font_size(-5.0) == 24.0
+}
+
+test "clampFontSize: clamps above maximum to maximum" {
+    assert clamp_font_size(100.0) == 96.0
+    assert clamp_font_size(200.0) == 96.0
+}
+
+test "clampFontSize: accepts boundary values" {
+    assert clamp_font_size(24.0) == 24.0
+    assert clamp_font_size(96.0) == 96.0
+}
+
+test "clampFontSize: returns default for NaN" {
+    assert clamp_font_size(not_a_number()) == 42.0
+}
+
+test "clampChunkSize: clamps below minimum to minimum" {
+    assert clamp_chunk_size(0.0) == 1.0
+    assert clamp_chunk_size(-1.0) == 1.0
+}
+
+test "clampChunkSize: clamps above maximum to maximum" {
+    assert clamp_chunk_size(4.0) == 3.0
+    assert clamp_chunk_size(99.0) == 3.0
+}
+
+test "clampChunkSize: accepts boundary values" {
+    assert clamp_chunk_size(1.0) == 1.0
+    assert clamp_chunk_size(3.0) == 3.0
+}
+
+test "clampChunkSize: rounds floats to nearest integer" {
+    assert clamp_chunk_size(1.5) == 2.0
+    assert clamp_chunk_size(2.7) == 3.0
+    assert clamp_chunk_size(0.6) == 1.0
+}

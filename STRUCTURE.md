@@ -53,11 +53,17 @@ ios-speed-reader/
 │   │
 │   └── SpeedReader.xcodeproj           # Xcode project file
 │
+├── blood/                              # Blood port experiment (see docs/blood-port/)
+│   ├── engine/                         # Reading engine in Blood, with its tests
+│   └── web/                            # Wrappers named like the originals, plus the engine loader
+│
 ├── tests/
+│   ├── blood/                          # Checks that the Blood engine matches the original
 │   ├── js/                             # Unit tests (JS/TS, Bun test runner)
 │   └── regression/                     # Regression tests (Bun test runner)
 │
 ├── docs/
+│   ├── blood-port/                     # Blood port log and bugs found in the original app
 │   ├── superpowers/
 │   │   └── specs/                      # Design specs
 │   └── plans/                          # Implementation plans (one per feature)

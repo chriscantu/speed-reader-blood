@@ -1,0 +1,360 @@
+/// Converted from tests/js/state-machine.test.js. See docs/blood-port/converted-tests.md.
+namespace reading_engine
+
+test "init: clamps wpm below 100 to 100" {
+    assert clamp_wpm(50.0) == 100.0
+}
+
+test "init: clamps wpm above 600 to 600" {
+    assert clamp_wpm(999.0) == 600.0
+}
+
+test "init: accepts valid wpm" {
+    assert clamp_wpm(300.0) == 300.0
+}
+
+test "init: returns empty words for empty text" {
+    assert open_article("").words.len() == 0
+}
+
+test "play: sets isPlaying to true" {
+    let a = open_article("Hello world.")
+    play(mut a.playback, a.chunks)
+    assert a.playback.is_playing == 1
+}
+
+test "play: resets index to 0 when at end of text" {
+    let a = open_article("Hello world.")
+    a.playback.chunk_index = 2
+    play(mut a.playback, a.chunks)
+    assert current_word_index(a.playback, a.words, a.chunks) == 0
+    assert a.playback.is_playing == 1
+}
+
+test "play: does not reset index when in the middle of text" {
+    let a = open_article("Hello world again.")
+    a.playback.chunk_index = 1
+    play(mut a.playback, a.chunks)
+    assert current_word_index(a.playback, a.words, a.chunks) == 1
+}
+
+test "tick: advances currentIndex by 1" {
+    let a = play_from("Hello world again.", 0)
+    let _ = tick(mut a.playback, a.words, a.chunks)
+    assert current_word_index(a.playback, a.words, a.chunks) == 1
+}
+
+test "tick: returns delay based on wpm" {
+    let a = play_from("Hello world.", 0)
+    assert tick(mut a.playback, a.words, a.chunks) == 240.0
+    assert a.playback.is_playing == 1
+}
+
+test "tick: returns longer delay for punctuation when enabled" {
+    let a = play_from("Hello world.", 1)
+    assert tick(mut a.playback, a.words, a.chunks) == 360.0
+}
+
+test "tick: returns uniform delay when punctuationPause is disabled" {
+    let a = play_from("Hello world.", 1)
+    a.playback.punctuation_pause = 0
+    assert tick(mut a.playback, a.words, a.chunks) == 240.0
+}
+
+test "tick: returns done when at last word" {
+    let a = play_from("Hello world.", 1)
+    let _ = tick(mut a.playback, a.words, a.chunks)
+    assert a.playback.is_playing == 0
+}
+
+test "tick: returns delay alongside done for last word" {
+    let a = play_from("Hello world.", 1)
+    assert tick(mut a.playback, a.words, a.chunks) == 360.0
+    assert a.playback.is_playing == 0
+}
+
+test "tick: returns done when not playing" {
+    let a = open_article("Hello world.")
+    assert tick(mut a.playback, a.words, a.chunks) == -1.0
+}
+
+test "prevSentence: moves to start of current sentence" {
+    let a = play_from("First sentence. Second sentence.", 3)
+    previous_sentence(mut a.playback, a.words, a.chunks)
+    assert current_word_index(a.playback, a.words, a.chunks) == 2
+    assert a.playback.is_playing == 0
+}
+
+test "prevSentence: moves to previous sentence when at sentence start" {
+    let a = play_from("First sentence. Second sentence.", 2)
+    previous_sentence(mut a.playback, a.words, a.chunks)
+    assert current_word_index(a.playback, a.words, a.chunks) == 0
+}
+
+test "prevSentence: stays at 0 when already at beginning" {
+    let a = play_from("First sentence. Second sentence.", 0)
+    previous_sentence(mut a.playback, a.words, a.chunks)
+    assert current_word_index(a.playback, a.words, a.chunks) == 0
+}
+
+test "prevSentence: pauses playback" {
+    let a = play_from("First sentence. Second sentence.", 3)
+    previous_sentence(mut a.playback, a.words, a.chunks)
+    assert a.playback.is_playing == 0
+}
+
+test "nextSentence: jumps to next sentence boundary" {
+    let a = play_from("First sentence. Second sentence.", 0)
+    next_sentence(mut a.playback, a.words, a.chunks)
+    assert current_word_index(a.playback, a.words, a.chunks) == 2
+    assert a.playback.is_playing == 0
+}
+
+test "nextSentence: stays put at last sentence" {
+    let a = play_from("First sentence. Second sentence.", 2)
+    next_sentence(mut a.playback, a.words, a.chunks)
+    assert current_word_index(a.playback, a.words, a.chunks) == 2
+}
+
+test "nextSentence: pauses playback" {
+    let a = play_from("First sentence. Second sentence.", 0)
+    next_sentence(mut a.playback, a.words, a.chunks)
+    assert a.playback.is_playing == 0
+}
+
+test "progress: returns 0% at start" {
+    let a = open_article("One two three four.")
+    assert progress_percent(a.playback, a.words, a.chunks) == 0.0
+    assert current_word_index(a.playback, a.words, a.chunks) == 0
+    assert a.words.len() == 4
+}
+
+test "progress: returns 50% at midpoint" {
+    let a = open_article("One two three four.")
+    a.playback.chunk_index = 2
+    assert progress_percent(a.playback, a.words, a.chunks) == 50.0
+    assert current_word_index(a.playback, a.words, a.chunks) == 2
+    assert a.words.len() == 4
+}
+
+test "progress: returns 100% at end" {
+    let a = open_article("One two three four.")
+    a.playback.chunk_index = 4
+    assert progress_percent(a.playback, a.words, a.chunks) == 100.0
+}
+
+test "progress: returns 0% for empty text" {
+    let a = open_article("")
+    assert progress_percent(a.playback, a.words, a.chunks) == 0.0
+    assert a.words.len() == 0
+}
+
+test "seekTo: sets currentIndex to the given value" {
+    let a = open_article("One two three four five.")
+    assert seek_to(mut a.playback, a.words, a.chunks, 3.0) == 1
+    assert current_word_index(a.playback, a.words, a.chunks) == 3
+}
+
+test "seekTo: clamps to 0 when given a negative index" {
+    let a = open_article("One two three.")
+    assert seek_to(mut a.playback, a.words, a.chunks, -5.0) == 1
+    assert current_word_index(a.playback, a.words, a.chunks) == 0
+}
+
+test "seekTo: clamps to last valid index when given index beyond words length" {
+    let a = open_article("One two three.")
+    assert seek_to(mut a.playback, a.words, a.chunks, 999.0) == 1
+    assert current_word_index(a.playback, a.words, a.chunks) == 2
+}
+
+test "seekTo: pauses playback when seeking" {
+    let a = play_from("One two three four five.", 0)
+    assert seek_to(mut a.playback, a.words, a.chunks, 2.0) == 1
+    assert a.playback.is_playing == 0
+}
+
+test "seekTo: works correctly when words array is empty" {
+    let a = open_article("")
+    assert seek_to(mut a.playback, a.words, a.chunks, 5.0) == 1
+    assert current_word_index(a.playback, a.words, a.chunks) == 0
+}
+
+test "seekTo: accepts the last valid index without clamping" {
+    let a = open_article("One two three.")
+    assert seek_to(mut a.playback, a.words, a.chunks, 2.0) == 1
+    assert current_word_index(a.playback, a.words, a.chunks) == 2
+}
+
+test "seekTo: clamps words.length to last valid index" {
+    let a = open_article("One two three.")
+    assert seek_to(mut a.playback, a.words, a.chunks, 3.0) == 1
+    assert current_word_index(a.playback, a.words, a.chunks) == 2
+}
+
+test "seekTo: leaves isPlaying false when already paused" {
+    let a = open_article("One two three.")
+    assert seek_to(mut a.playback, a.words, a.chunks, 1.0) == 1
+    assert a.playback.is_playing == 0
+    assert current_word_index(a.playback, a.words, a.chunks) == 1
+}
+
+test "timeElapsed and timeRemaining: returns 0 elapsed and full remaining at start" {
+    let a = open_with("One two three four.", 240.0, 1)
+    assert seconds_elapsed(a.playback, a.words, a.chunks) == 0.0
+    assert seconds_remaining(a.playback, a.words, a.chunks) == 1.0
+}
+
+test "timeElapsed and timeRemaining: returns correct times at midpoint" {
+    let a = open_with("One two three four five six.", 300.0, 1)
+    a.playback.chunk_index = 3
+    assert seconds_elapsed(a.playback, a.words, a.chunks) == 1.0
+    assert seconds_remaining(a.playback, a.words, a.chunks) == 1.0
+}
+
+test "timeElapsed and timeRemaining: returns full elapsed and 0 remaining at end" {
+    let a = open_with("One two three four.", 240.0, 1)
+    a.playback.chunk_index = 4
+    assert seconds_remaining(a.playback, a.words, a.chunks) == 0.0
+    assert seconds_elapsed(a.playback, a.words, a.chunks) == 1.0
+}
+
+test "timeElapsed and timeRemaining: updates when wpm changes" {
+    let a = open_with("One two three four five six seven eight nine ten.", 300.0, 1)
+    assert seconds_remaining(a.playback, a.words, a.chunks) == 2.0
+    a.playback.wpm = 600.0
+    assert seconds_remaining(a.playback, a.words, a.chunks) == 1.0
+}
+
+test "timeElapsed and timeRemaining: timeRemaining reaches 0 at end and timeElapsed equals total duration" {
+    let a = open_with("One two three four.", 240.0, 1)
+    a.playback.chunk_index = 4
+    assert seconds_remaining(a.playback, a.words, a.chunks) == 0.0
+    assert seconds_elapsed(a.playback, a.words, a.chunks) == 1.0
+}
+
+test "timeElapsed and timeRemaining: returns 0 for both when words array is empty" {
+    let a = open_article("")
+    assert seconds_elapsed(a.playback, a.words, a.chunks) == 0.0
+    assert seconds_remaining(a.playback, a.words, a.chunks) == 0.0
+}
+
+test "contextSentence: returns words in current sentence with highlight index" {
+    let a = open_article("First sentence. Second sentence.")
+    a.playback.chunk_index = 3
+    let range: [u32; 4] = [0; 4]
+    assert context_range(a.playback, a.words, a.chunks, mut range) == 1
+    assert words_text(a, range[0], range[1] - 1) == "Second sentence."
+    assert range[2] - range[0] == 1
+    assert range[3] - range[0] == 1
+}
+
+test "contextSentence: returns first sentence when at start" {
+    let a = open_article("First sentence. Second sentence.")
+    let range: [u32; 4] = [0; 4]
+    assert context_range(a.playback, a.words, a.chunks, mut range) == 1
+    assert words_text(a, range[0], range[1] - 1) == "First sentence."
+    assert range[2] - range[0] == 0
+    assert range[3] - range[0] == 0
+}
+
+test "contextSentence: returns empty for index past end" {
+    let a = open_article("Hello world.")
+    a.playback.chunk_index = 2
+    let range: [u32; 4] = [0; 4]
+    assert context_range(a.playback, a.words, a.chunks, mut range) == 0
+}
+
+test "init with chunkSize: builds chunks from words" {
+    let a = open_with("The quick brown fox.", 250.0, 2)
+    assert a.chunks.len() == 2
+}
+
+test "tick with chunks: advances chunkIndex by 1" {
+    let a = open_with("The quick brown fox.", 250.0, 2)
+    a.playback.is_playing = 1
+    let _ = tick(mut a.playback, a.words, a.chunks)
+    assert a.playback.chunk_index == 1
+    assert a.playback.is_playing == 1
+}
+
+test "tick with chunks: returns delay proportional to words in chunk" {
+    let a = open_with("The quick brown fox.", 250.0, 2)
+    a.playback.is_playing = 1
+    assert tick(mut a.playback, a.words, a.chunks) == 480.0
+}
+
+test "tick with chunks: applies punctuation pause to last word in chunk only" {
+    let a = open_with("Hello world.", 250.0, 2)
+    a.playback.is_playing = 1
+    assert tick(mut a.playback, a.words, a.chunks) == 720.0
+}
+
+test "tick with chunks: applies comma pause (1.2x) to last word in chunk" {
+    let a = open_with("Hello world, goodbye.", 250.0, 2)
+    a.playback.is_playing = 1
+    assert tick(mut a.playback, a.words, a.chunks) == 576.0
+}
+
+test "tick with chunks: returns done at last chunk" {
+    let a = open_with("Hello world.", 250.0, 2)
+    a.playback.is_playing = 1
+    let _ = tick(mut a.playback, a.words, a.chunks)
+    assert a.playback.is_playing == 0
+}
+
+test "sentence navigation with chunks: prevSentence jumps to chunk containing previous sentence start" {
+    let a = open_with("First sentence. Second sentence.", 250.0, 2)
+    a.playback.is_playing = 1
+    a.playback.chunk_index = 1
+    previous_sentence(mut a.playback, a.words, a.chunks)
+    assert a.playback.chunk_index == 0
+}
+
+test "sentence navigation with chunks: nextSentence jumps to chunk containing next sentence start" {
+    let a = open_with("First sentence. Second sentence.", 250.0, 2)
+    a.playback.is_playing = 1
+    next_sentence(mut a.playback, a.words, a.chunks)
+    assert a.playback.chunk_index == 1
+}
+
+test "seekTo with chunks: maps word index to correct chunk" {
+    let a = open_with("One two three four.", 250.0, 2)
+    assert seek_to(mut a.playback, a.words, a.chunks, 2.0) == 1
+    assert a.playback.chunk_index == 1
+}
+
+test "seekTo with chunks: maps word index 0 to chunk 0" {
+    let a = open_with("One two three four.", 250.0, 2)
+    assert seek_to(mut a.playback, a.words, a.chunks, 0.0) == 1
+    assert a.playback.chunk_index == 0
+}
+
+test "progress with chunks: reports word-level progress not chunk-level" {
+    let a = open_with("One two three four.", 250.0, 2)
+    a.playback.chunk_index = 1
+    assert current_word_index(a.playback, a.words, a.chunks) == 2
+    assert a.words.len() == 4
+    assert progress_percent(a.playback, a.words, a.chunks) == 50.0
+}
+
+test "timeElapsed and timeRemaining with chunks: computes from word position not chunk position" {
+    let a = open_with("One two three four.", 240.0, 2)
+    a.playback.chunk_index = 1
+    assert seconds_elapsed(a.playback, a.words, a.chunks) == 1.0
+    assert seconds_remaining(a.playback, a.words, a.chunks) == 1.0
+}
+
+test "contextSentence with chunks: returns highlightRange for multi-word chunk" {
+    let a = open_with("The quick brown fox.", 250.0, 2)
+    let range: [u32; 4] = [0; 4]
+    assert context_range(a.playback, a.words, a.chunks, mut range) == 1
+    assert words_text(a, range[0], range[1] - 1) == "The quick brown fox."
+    assert range[2] - range[0] == 0
+    assert range[3] - range[0] == 1
+}
+
+test "backward compatibility (chunkSize 1): tick advances same as before" {
+    let a = play_from("Hello world again.", 0)
+    assert tick(mut a.playback, a.words, a.chunks) == 240.0
+    assert a.playback.chunk_index == 1
+}

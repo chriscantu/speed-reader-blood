@@ -1,0 +1,57 @@
+namespace reading_engine
+
+/// The lowest, highest and starting value of a setting.
+@derive(Copy)
+priv struct Limits { min: f64, max: f64, default: f64 }
+
+priv const WPM: Limits = Limits { min: 100.0, max: 600.0, default: 250.0 }
+priv const FONT_SIZE: Limits = Limits { min: 24.0, max: 96.0, default: 42.0 }
+priv const CHUNK_SIZE: Limits = Limits { min: 1.0, max: 3.0, default: 1.0 }
+priv const FONT_SIZE_STEP: f64 = 2.0
+
+/// Keeps a value within its limits. A value that isn't a number becomes the default.
+priv fn clamp_to(limits: Limits, value: f64) -> f64 {
+    if value != value { return limits.default }
+    if value < limits.min { return limits.min }
+    if value > limits.max { return limits.max }
+    value
+}
+
+@export("clamp_wpm")
+pub fn clamp_wpm(value: f64) -> f64 { clamp_to(WPM, value) }
+
+@export("clamp_font_size")
+pub fn clamp_font_size(value: f64) -> f64 { clamp_to(FONT_SIZE, value) }
+
+@export("clamp_chunk_size")
+pub fn clamp_chunk_size(value: f64) -> f64 { clamp_to(CHUNK_SIZE, std.f64.round(value)) }
+
+@export("wpm_min")
+pub fn wpm_min() -> f64 { WPM.min }
+
+@export("wpm_max")
+pub fn wpm_max() -> f64 { WPM.max }
+
+@export("wpm_default")
+pub fn wpm_default() -> f64 { WPM.default }
+
+@export("font_size_min")
+pub fn font_size_min() -> f64 { FONT_SIZE.min }
+
+@export("font_size_max")
+pub fn font_size_max() -> f64 { FONT_SIZE.max }
+
+@export("font_size_default")
+pub fn font_size_default() -> f64 { FONT_SIZE.default }
+
+@export("font_size_step")
+pub fn font_size_step() -> f64 { FONT_SIZE_STEP }
+
+@export("chunk_size_min")
+pub fn chunk_size_min() -> f64 { CHUNK_SIZE.min }
+
+@export("chunk_size_max")
+pub fn chunk_size_max() -> f64 { CHUNK_SIZE.max }
+
+@export("chunk_size_default")
+pub fn chunk_size_default() -> f64 { CHUNK_SIZE.default }

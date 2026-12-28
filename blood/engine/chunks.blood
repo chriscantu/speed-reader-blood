@@ -1,0 +1,30 @@
+namespace reading_engine
+
+/// The words shown in one flash. Both ends are included.
+@repr(C) @derive(Copy)
+pub struct Chunk {
+    first_word: u32
+    last_word: u32
+}
+
+/// Groups words into flashes of up to `chunk_size` words, never crossing into the next sentence.
+/// Returns the number of chunks. `chunks` needs room for one per word.
+pub fn group_words(words: [Word], chunk_size: u32, mut chunks: [Chunk]) -> u32 {
+    let count: u64 = 0
+    let first: u64 = 0
+    while first < words.len() {
+        let next = first + 1
+        while next < words.len() && next - first < chunk_size.to_u64() && words[next].sentence_start == 0 {
+            next += 1
+        }
+        chunks[count] = Chunk { first_word: first.to_u32(), last_word: (next - 1).to_u32() }
+        count += 1
+        first = next
+    }
+    count.to_u32()
+}
+
+@export("build_chunks")
+pub fn build_chunks(words: [Word], chunk_size: u32, mut chunks: [Chunk]) -> u32 {
+    group_words(words, chunk_size, mut chunks)
+}

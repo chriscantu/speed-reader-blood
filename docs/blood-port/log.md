@@ -1,0 +1,143 @@
+# Blood port log
+
+One row per ported piece, filled in as the work happens. The counting rules are in the
+[design doc](../superpowers/specs/2026-12-28-blood-port-design.md#what-gets-logged).
+
+**Read this with the results:** Blood ships a guide written for AI coding agents, and the AI used
+it. The log measures "AI plus that guide", not AI working from memory.
+
+## Engine stage summary
+
+The reading engine is ported. All 167 original tests pass, unmodified, against it.
+
+| Measure | Result |
+|---|---|
+| Original tests passing | 167 of 167 |
+| Original tests also translated to Blood | 113. The other 54 check work that stays in JavaScript |
+| Compile-and-fix rounds | 0 for the five pieces, 1 for the prototype, 1 for the translated tests |
+| Test-and-fix rounds | 0 |
+| User interventions while porting | 0. The user did help set up the test apps (A2) |
+| Port bugs found | 0 at every stage |
+| Safari regression tests | 70 of 71, with the same result on every test as the original. The one failure is an outdated test (Q10) |
+| Full build, empty cache | About 3 seconds |
+| Build after a one-line change | Under 0.2 seconds |
+
+The Blood problems that cost the most were small: undeclared exports that one command accepted and
+others refused (B1), helpers that can't call exported functions (B5), and a downloader that didn't work
+in the AI's sandbox (B4).
+
+**What this stage can't tell us:**
+
+- **How AI does at designing in Blood.** The AI translated working JavaScript with a full set of tests.
+- **How Blood does on harder code.** The engine is 377 lines of arithmetic and lists, with no files,
+  network, windows or concurrency. The app window will test more of the language.
+- **How it feels over long reading.** The Safari tests are short. The user also read a real article for a
+  few minutes without problems.
+- **Whether the results repeat.** This was one AI, one attempt, on one Mac.
+
+## Prototypes (thrown away)
+
+| Piece | Tests | Compile-and-fix rounds | User interventions | Blood problems |
+|---|---|---|---|---|
+| Focus letter as WebAssembly | Matched the JavaScript on 20,006 words. Original tests not run. | 1 | 0 | B1 |
+| Sample settings window | 1 new test passed | 0 | 0 | B2, B3, B4 |
+| Passing records between JavaScript and Blood | Ran as expected. No tests | 0 | 0 | None |
+
+The user ran one planned check: both prototypes worked in Safari on wikipedia.org and github.com.
+
+## Ported pieces
+
+| Piece | Original tests | Translated tests | Compile-and-fix rounds | Test-and-fix rounds | User interventions | Blood problems | AI problems | Unclear |
+|---|---|---|---|---|---|---|---|---|
+| Focus letter | 13 of 13 | 8 of 13 | 0 (a prototype came first) | 0 | 0 | None | None | None |
+| Words and delays | 34 of 34 | 31 of 34 | 0 | 0 | 0 | None | None | None |
+| Word groups | 10 of 10 | 9 of 10 | 0 | 0 | 0 | None | None | None |
+| Number limits | 29 of 29 | 9 of 29 | 0 | 0 | 0 | None | None | None |
+| Playback | 81 of 81 | 56 of 81 | 0 | 0 | 0 | None | None | None |
+
+"Translated tests" counts originals that also exist as Blood tests. The rest check work that stays in
+JavaScript; [converted-tests.md](converted-tests.md) lists all 167 with reasons.
+
+Translating them took one extra compile-and-fix round (B5) and no test-and-fix rounds. With only the
+translated tests running, seven deliberate mistakes were all caught, at least one in each piece.
+
+### Compile and build times
+
+Median of 5 runs, in seconds, measured when each piece was finished. "Empty" means an empty cache;
+"change" means after a one-line change. The JavaScript original has no compile step.
+
+| Piece | Lines of Blood | Check, empty | Check, change | Build, empty | Build, change |
+|---|---|---|---|---|---|
+| Focus letter | 17 | 0.18 | 0.02 | 2.94 | 0.12 |
+| All pieces up to words and delays | 137 | 0.19 | 0.02 | 3.04 | 0.14 |
+| All pieces up to word groups | 163 | 0.19 | 0.02 | 3.17 | 0.16 |
+| All pieces up to number limits | 220 | 0.20 | 0.01 | 3.10 | 0.17 |
+| All pieces, the whole engine | 371 | 0.21 | 0.02 | 3.16 | 0.18 |
+
+### Bugs found, by stage
+
+Mistakes in the port, counted once at the stage that first caught them. The last column counts bugs
+that were already in the original app.
+
+| Piece | Compile | Blood tests | Original tests | Comparison | Safari | Original-app bugs |
+|---|---|---|---|---|---|---|
+| Focus letter | 0 | 0 | 0 | 0 | 0. Same run as the next row | 1 (bug 10) |
+| Words and delays | 0 | 0 | 0 | 0 | 0. The rebuilt app passed 70 of 71 Safari tests; the one failure also happens on the original, from an outdated test (Q10) | 0 |
+| Word groups | 0 | 0 | 0 | 0 | 0. Full engine: same 71 results as the original | 0 |
+| Number limits | 0 | 0 | 0 | 0 | 0. Full engine: same 71 results as the original | 0 |
+| Playback | 0 | 0 | 0 | 0 | 0. Full engine: same 71 results as the original | 0 |
+
+### Do the tests notice mistakes?
+
+The port passed on the first try, so each rule was broken on purpose to check the tests. Every
+break was caught, but the original tests alone missed three of the eleven.
+
+| Mistake made on purpose | Original tests | Comparison with the original |
+|---|---|---|
+| Wrong focus fraction | Caught | Caught |
+| A rare space character left out | Missed | Caught |
+| Wrong sentence pause | Caught | Caught |
+| Groups cross sentences | Caught | Caught |
+| Wrong top speed | Caught by the playback tests, missed by the number limit tests | Caught |
+| Punctuation pause ignored | Caught | Caught |
+| Next sentence skips one | Caught | Caught |
+| Reading time not rounded up | Caught | Caught |
+| Highlight one word too long | Caught | Caught |
+| Old article never freed | Missed | Caught |
+| Out-of-date view of memory | Missed | Caught |
+
+### Speed
+
+Time to open a 50,000-word article, median of 30 runs in Bun on the user's Mac. The target was
+under 100 ms.
+
+| Engine | Median | Slowest |
+|---|---|---|
+| Original JavaScript | 2.6 ms | 4.1 ms |
+| Blood | 5.1 ms | 7.5 ms |
+
+The WebAssembly file is 13 KB. Why Blood is slower wasn't profiled.
+
+## Blood problems
+
+| # | Problem | Effect |
+|---|---|---|
+| B1 | `blood check` accepted an exported function that `blood build` and `blood test` refused, because the package file didn't declare the export. | One extra round |
+| B2 | On macOS, sliders reach VoiceOver as buttons with a percentage and no way to increase or decrease. Found by reading Blood's source; not tried with VoiceOver. | Needs a workaround in the window |
+| B3 | No support found in the macOS UI code for the system text size, contrast or reduced-motion settings. | Accessibility loss |
+| B4 | The package downloader needs a private folder in `/tmp`, and no setting was found that moves it. | Blocked in the AI's sandbox; the source was fetched with Git instead |
+| B5 | A helper function can't call an exported function, even in the same package. Shared code has to move into a plain function that both call. | One extra round, and two small extra functions in the engine |
+
+## AI problems
+
+| # | Problem | Effect |
+|---|---|---|
+| A1 | The AI told the user that Blood could mark sliders as adjustable, from a function signature, before reading the macOS code. The macOS code ignores it. | Corrected before design |
+| A2 | The AI's test app kept the name "SpeedReader" in its menu bar, so it looked like the installed app and settings were probably changed in the wrong one. | Extra rounds of user checks before porting |
+| A3 | The AI's first check that the original tests really run against Blood would have passed even without the redirect. Found by running it without the redirect on purpose. | Fixed before any result relied on it |
+| A4 | The check before each Safari run could pass with two test apps on, so results from the original could have counted as Blood's. Found by the independent review. | Fixed before any result relied on it |
+
+## Unclear
+
+| # | Problem | Possible causes |
+|---|---|---|

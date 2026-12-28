@@ -3,7 +3,7 @@ import globals from 'globals';
 export default [
   {
     // Extension source files — browser environment with WebExtension globals
-    files: ['SpeedReader/SpeedReaderExtension/Resources/**/*.js'],
+    files: ['SpeedReader/SpeedReaderExtension/Resources/**/*.js', 'blood/web/**/*.js'],
     ignores: ['SpeedReader/SpeedReaderExtension/Resources/lib/**'],
     languageOptions: {
       ecmaVersion: 2022,
@@ -41,7 +41,7 @@ export default [
     },
   },
   {
-    // Ignore vendored libraries
-    ignores: ['SpeedReader/SpeedReaderExtension/Resources/lib/**'],
+    // Ignore vendored libraries and build output
+    ignores: ['SpeedReader/SpeedReaderExtension/Resources/lib/**', 'build/**'],
   },
 ];

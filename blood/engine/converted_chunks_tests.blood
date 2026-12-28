@@ -1,0 +1,69 @@
+/// Converted from tests/js/chunk-builder.test.js. See docs/blood-port/converted-tests.md.
+namespace reading_engine
+
+test "buildChunks: produces one chunk per word" {
+    let a = open_with("Hello world.", 250.0, 1)
+    assert a.chunks.len() == 2
+    assert chunk_text(a, 0) == "Hello"
+    assert a.chunks[0].first_word == 0
+    assert a.chunks[0].last_word == 0
+    assert chunk_text(a, 1) == "world."
+    assert a.chunks[1].first_word == 1
+    assert a.chunks[1].last_word == 1
+}
+
+test "buildChunks: groups words into pairs" {
+    let a = open_with("The quick brown fox.", 250.0, 2)
+    assert a.chunks.len() == 2
+    assert chunk_text(a, 0) == "The quick"
+    assert a.chunks[0].first_word == 0
+    assert a.chunks[0].last_word == 1
+    assert chunk_text(a, 1) == "brown fox."
+    assert a.chunks[1].first_word == 2
+    assert a.chunks[1].last_word == 3
+}
+
+test "buildChunks: handles odd word count with shorter final chunk" {
+    let a = open_with("One two three.", 250.0, 2)
+    assert a.chunks.len() == 2
+    assert chunk_text(a, 0) == "One two"
+    assert chunk_text(a, 1) == "three."
+}
+
+test "buildChunks: groups words into triples" {
+    let a = open_with("The quick brown fox jumps over.", 250.0, 3)
+    assert a.chunks.len() == 2
+    assert chunk_text(a, 0) == "The quick brown"
+    assert chunk_text(a, 1) == "fox jumps over."
+}
+
+test "buildChunks: breaks chunk at sentence boundary" {
+    let a = open_with("Hello world. Goodbye world.", 250.0, 3)
+    assert a.chunks.len() == 2
+    assert chunk_text(a, 0) == "Hello world."
+    assert chunk_text(a, 1) == "Goodbye world."
+}
+
+test "buildChunks: produces single-word chunk when sentence is one word" {
+    let a = open_with("Stop. Go.", 250.0, 3)
+    assert a.chunks.len() == 2
+    assert chunk_text(a, 0) == "Stop."
+    assert chunk_text(a, 1) == "Go."
+}
+
+test "buildChunks: handles sentence boundary at position 2 of a 3-word chunk" {
+    let a = open_with("A B. C D E.", 250.0, 3)
+    assert a.chunks.len() == 2
+    assert chunk_text(a, 0) == "A B."
+    assert chunk_text(a, 1) == "C D E."
+}
+
+test "buildChunks: returns empty array for empty input" {
+    assert open_with("", 250.0, 2).chunks.len() == 0
+}
+
+test "buildChunks: handles single word" {
+    let a = open_with("Hello.", 250.0, 3)
+    assert a.chunks.len() == 1
+    assert chunk_text(a, 0) == "Hello."
+}

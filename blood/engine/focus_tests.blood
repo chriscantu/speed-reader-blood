@@ -1,0 +1,26 @@
+namespace reading_engine
+
+test "a short word focuses on its first letter" {
+    let word: [u16] = ['c', 'a', 't']
+    assert focus_index(word) == 0
+}
+
+test "trailing punctuation doesn't count toward the length" {
+    let word: [u16] = ['h', 'e', 'l', 'l', 'o', ',']
+    assert focus_index(word) == 1
+}
+
+test "a longer word focuses about 30% of the way in" {
+    let word: [u16] = ['k', 'n', 'o', 'w', 'l', 'e', 'd', 'g', 'e']
+    assert focus_index(word) == 2
+}
+
+test "an empty word focuses on position 0" {
+    let word: [u16] = []
+    assert focus_index(word) == 0
+}
+
+test "a word of only punctuation focuses on position 0" {
+    let word: [u16] = ['.', '.', '.']
+    assert focus_index(word) == 0
+}
