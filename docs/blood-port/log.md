@@ -17,7 +17,8 @@ The reading engine is ported. All 167 original tests pass, unmodified, against i
 | Compile-and-fix rounds | 0 for the five pieces, 1 for the prototype, 1 for the translated tests |
 | Test-and-fix rounds | 0 |
 | User interventions while porting | 0. The user did help set up the test apps (A2) |
-| Port bugs found | 0 at every stage so far. The Safari check of the full engine hasn't run |
+| Port bugs found | 0 at every stage |
+| Safari regression tests | 70 of 71, with the same result on every test as the original. The one failure is an outdated test (Q10) |
 | Full build, empty cache | About 3 seconds |
 | Build after a one-line change | Under 0.2 seconds |
 
@@ -30,9 +31,7 @@ in the AI's sandbox (B4).
 - **How AI does at designing in Blood.** The AI translated working JavaScript with a full set of tests.
 - **How Blood does on harder code.** The engine is 377 lines of arithmetic and lists, with no files,
   network, windows or concurrency. The app window will test more of the language.
-- **Whether the full engine works in Safari.** Only the focus letter and words were tried there: 70 of 71
-  tests passed. The original gives
-  the same 70 passes and the same failure.
+- **How it feels over long reading.** The Safari tests are short, and the user's reading check is still open.
 - **Whether the results repeat.** This was one AI, one attempt, on one Mac.
 
 ## Prototypes (thrown away)
@@ -83,9 +82,9 @@ that were already in the original app.
 |---|---|---|---|---|---|---|
 | Focus letter | 0 | 0 | 0 | 0 | 0. Same run as the next row | 1 (bug 10) |
 | Words and delays | 0 | 0 | 0 | 0 | 0. The rebuilt app passed 70 of 71 Safari tests; the one failure also happens on the original, from an outdated test (Q10) | 0 |
-| Word groups | 0 | 0 | 0 | 0 | Not run yet | 0 |
-| Number limits | 0 | 0 | 0 | 0 | Not run yet | 0 |
-| Playback | 0 | 0 | 0 | 0 | Not run yet | 0 |
+| Word groups | 0 | 0 | 0 | 0 | 0. Full engine: same 71 results as the original | 0 |
+| Number limits | 0 | 0 | 0 | 0 | 0. Full engine: same 71 results as the original | 0 |
+| Playback | 0 | 0 | 0 | 0 | 0. Full engine: same 71 results as the original | 0 |
 
 ### Do the tests notice mistakes?
 
