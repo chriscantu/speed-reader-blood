@@ -14,6 +14,12 @@ describe('Safari engine', () => {
     assert.strictEqual(marker, expected === 'blood' ? 'blood' : '');
   });
 
+  it('is not the installed App Store version', async () => {
+    // Version 1.1.1 predates paper colors, so its reader never reports one.
+    const { paper } = await queryState();
+    assert.ok(paper, 'The installed SpeedReader answered. Turn it off in Safari, reload, then run this again');
+  });
+
   it('starts with the settings the regression tests assume', async () => {
     const { chunkSize, alignment } = await queryState();
     assert.strictEqual(chunkSize, 1, 'Set words per flash to 1 in the test app, then run this again');
