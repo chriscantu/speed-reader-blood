@@ -42,7 +42,7 @@ in the AI's sandbox (B4).
 | Focus letter as WebAssembly | Matched the JavaScript on 20,006 words. Original tests not run. | 1 | 0 | B1 |
 | Sample settings window | 1 new test passed | 0 | 0 | B2, B3, B4 |
 | Passing records between JavaScript and Blood | Ran as expected. No tests | 0 | 0 | None |
-| Settings shared with the extension | 1 new test passed. Sharing with Safari: waiting for the user | 3 | 0 | B6, B7 |
+| Settings shared with the extension | 1 new test passed. The user confirmed that settings travel both ways between the window and Safari | 3 | 0 | B6, B7 |
 
 The user ran one planned check: both prototypes worked in Safari on wikipedia.org and github.com.
 
