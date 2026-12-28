@@ -24,9 +24,7 @@ fn bundled_font(name: std.ffi.CStr, kind: std.ffi.CStr) -> Option<str> needs { C
         match Cocoa.resource_path(bundle, n, k) {
             .Some(path) => {
                 defer objc.end_autoreleased(move path)
-                // The longest path macOS allows.
-                let bytes: [u8; 1024] = [0; 1024]
-                copied_text(path, mut bytes)
+                copied_text(path)
             }
             .None => .None
         }
@@ -39,8 +37,7 @@ pub fn app_path() -> str needs { Cocoa, objc.AutoreleasePool } {
     defer objc.end_autoreleased(move bundle)
     let path = Cocoa.bundle_path(bundle)
     defer objc.end_autoreleased(move path)
-    let bytes: [u8; 1024] = [0; 1024]
-    copied_text(path, mut bytes) ?? ""
+    copied_text(path) ?? ""
 }
 
 /// Loads every font into `window` and returns the ones that couldn't be loaded.

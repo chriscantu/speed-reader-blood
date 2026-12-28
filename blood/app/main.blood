@@ -13,10 +13,22 @@ bundle App = { ui.WindowHost, MacSettings, SafariCalls, std.sys.Clock.Live }
 pub fn main() -> u8 {
     provide { App } {
         let exit_code: u8 = 0
-        let shared = with_store(SHARED_SUITE) { store => exit_code = run_window(store, true) }
-        if !shared { exit_code = run_window(Cocoa.standard(Cocoa.defaults_class()), false) }
+        with_shared_or_own_store(SHARED_SUITE) { store, sync_available => exit_code = run_window(store, sync_available) }
+        if exit_code == COULD_NOT_OPEN { log_line("SpeedReader couldn't open its window.\n") }
         exit_code
     }
+}
+
+/// If macOS can't write to the log either, there's nowhere left to report it.
+fn log_line(message: str) needs { std.os.Libc } {
+    try { std.os.eprint(message)? } catch { std.os.Errno { .. } => () }
+}
+
+/// Runs `f` with the settings shared with Safari. If they can't open, `f` gets the app's own settings
+/// and `false`.
+fn with_shared_or_own_store(suite: std.ffi.CStr, f: |Store, bool| -> () from { f }) needs { Cocoa, objc.AutoreleasePool } {
+    let shared = with_store(suite) { store => f(store, true) }
+    if !shared { f(Cocoa.standard(Cocoa.defaults_class()), false) }
 }
 
 fn load_state(store: Store, sync_available: bool) -> AppState needs { Cocoa, objc.AutoreleasePool } {

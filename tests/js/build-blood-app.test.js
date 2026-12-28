@@ -1,6 +1,9 @@
-import { describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseArguments, renameIdentifiers, patchManifest } from '../../scripts/build-blood-app.ts';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { installWindow, parseArguments, renameIdentifiers, patchManifest } from '../../scripts/build-blood-app.ts';
 
 describe('renameIdentifiers', () => {
   it('renames the app and extension IDs', () => {
@@ -50,5 +53,32 @@ describe('parseArguments', () => {
   it('refuses anything else', () => {
     const refused = [[], ['swift'], ['baseline', '--window-only'], ['blood', '--fast'], ['blood', '--window-only', 'x']];
     for (const args of refused) assert.strictEqual(parseArguments(args), null, args.join(' '));
+  });
+});
+
+describe('installWindow', () => {
+  let root;
+  let app;
+  let program;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'blood-app-'));
+    app = join(root, 'Test.app');
+    program = join(app, 'Contents/MacOS/SpeedReader');
+    mkdirSync(join(app, 'Contents/MacOS'), { recursive: true });
+    writeFileSync(program, 'swift window');
+  });
+
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  it("replaces the app's main program", () => {
+    writeFileSync(join(root, 'window'), 'blood window');
+    installWindow(app, join(root, 'window'));
+    assert.strictEqual(readFileSync(program, 'utf-8'), 'blood window');
+  });
+
+  it("says how to build the window when it's missing", () => {
+    assert.throws(() => installWindow(app, join(root, 'window')), /Run "make build-blood-window" first/);
+    assert.strictEqual(readFileSync(program, 'utf-8'), 'swift window');
   });
 });

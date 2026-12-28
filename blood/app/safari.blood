@@ -73,7 +73,6 @@ fn report(error: NsError, line: ErrorLine) needs { Safari, std.os.Libc, Cocoa, o
     objc.with_autorelease_pool() {
         let description = Safari.describe(error)
         defer objc.end_autoreleased(move description)
-        let bytes: [u8; 1024] = [0; 1024]
-        send_error(line, copied_text(description, mut bytes) ?? "")
+        send_error(line, copied_text(description) ?? "")
     }
 }

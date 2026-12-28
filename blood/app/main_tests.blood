@@ -1,0 +1,65 @@
+/// Tests for how the app starts, and for saving what the window asks for.
+namespace speedreader
+
+test "after quitting on step 3, the walkthrough opens at step 1" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.relaunch") { store =>
+        store.set_text(PHASE_KEY, "safariWalkthrough")
+        store.set_whole_number(LAST_STEP_KEY, 2)
+        let app = load_state(store, true)
+        assert app.onboarding.phase == .SafariWalkthrough
+        assert says(open_window(app, 520.0, 900.0), "Step 1 of 4")
+    } }
+}
+
+test "when the shared settings can't open, the app uses its own and says so" {
+    provide { MacSettings } { objc.with_autorelease_pool() {
+        // macOS refuses to open its global settings as an app's store.
+        with_shared_or_own_store(c"NSGlobalDomain") { store, sync_available =>
+            assert !sync_available
+            let app = load_state(store, sync_available)
+            app.onboarding.phase = .Completed
+            assert says(open_window(app, 520.0, 900.0), "Reading Speed")
+            assert !app.sync_available
+        }
+    } }
+}
+
+test "when the shared settings open, the app uses them" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.shared") { saved =>
+        saved.set_whole_number(WPM_KEY, 475)
+        with_shared_or_own_store(c"blood-window-test.shared") { store, sync_available =>
+            assert sync_available && load_state(store, sync_available).settings.wpm == 475
+        }
+    } }
+}
+
+/// The window's state, and everything it has asked `main` to do.
+struct Recorder { app: AppState, effects: Vec<Effect> = [] }
+
+fn draw_recorder(recorder: Recorder, mut v: ui.View<Msg>) { draw_app(recorder.app, mut v) }
+
+fn record(mut recorder: Recorder, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    for effect in apply(mut recorder.app, msg) { recorder.effects.push(effect) }
+    cmds
+}
+
+test "after a quick drag, the speed on screen is the speed that's saved" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.drag") { store =>
+        let recorder = Recorder { app: ready_app() }
+        let window = open_window(recorder.app, 520.0, 900.0)
+        let slider = id_of(window, "Words per minute")
+        let .Some(at) = window.slab.shown.find(slider) else { assert false; return }
+        let track = window.slab.shown.presented[at]
+        let y = track.y + track.h * 0.5
+        window.input_with(mut recorder, .Down { x: track.x + track.w * 0.3, y }, draw_recorder, record)
+        for share in [0.5f32, 0.9, 0.7] {
+            window.input_with(mut recorder, .Move { x: track.x + track.w * share, y }, draw_recorder, record)
+        }
+        window.input_with(mut recorder, .Up { x: track.x + track.w * 0.7, y }, draw_recorder, record)
+        // The press lands on 250, the speed it already had, so only the three moves are saved.
+        assert recorder.effects.len() == 3
+        for effect in recorder.effects { carry_out(mut recorder.app, store, effect, 0.0) }
+        assert recorder.app.settings.wpm == 450
+        assert load_settings(store).wpm == 450
+    } }
+}

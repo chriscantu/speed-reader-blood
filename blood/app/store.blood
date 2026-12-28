@@ -105,8 +105,9 @@ pub fn Store.flag(store: Store, key: std.ffi.CStr) -> Option<bool> needs { Cocoa
     match store.whole_number(key) { .Some(1) => .Some(true), .Some(0) => .Some(false), _ => .None }
 }
 
-/// `None` if the text doesn't fit in `bytes`.
-fn copied_text(value: objc.Id<objc.NsString>, mut bytes: [u8]) -> Option<str> needs { Cocoa } {
+/// `None` if the text is longer than 1,023 bytes, which is also the longest path macOS allows.
+fn copied_text(value: objc.Id<objc.NsString>) -> Option<str> needs { Cocoa } {
+    let bytes: [u8; 1024] = [0; 1024]
     if !Cocoa.copy_text(value, mut bytes, UTF8) { return .None }
     let length: u64 = 0
     while length < bytes.len() && bytes[length] != 0 { length += 1 }
@@ -119,9 +120,7 @@ pub fn Store.text(store: Store, key: std.ffi.CStr) -> Option<str> needs { Cocoa,
         match Cocoa.text(store, k) {
             .Some(value) => {
                 defer objc.end_autoreleased(move value)
-                // Every name the app saves is far shorter.
-                let bytes: [u8; 64] = [0; 64]
-                copied_text(value, mut bytes)
+                copied_text(value)
             }
             .None => .None
         }

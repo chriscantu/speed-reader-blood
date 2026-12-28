@@ -3,7 +3,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { BLOOD_COMMIT, assembleWorkspace, downloadUiSource } from "../../scripts/setup-blood-ui";
-import { installWindow } from "../../scripts/build-blood-app";
 
 let root: string;
 
@@ -72,23 +71,5 @@ describe("downloadUiSource", () => {
     const { git } = gitAt("another-commit");
 
     expect(() => downloadUiSource(join(root, "source"), git)).toThrow("Delete it and run this again");
-  });
-});
-
-describe("installWindow", () => {
-  beforeEach(() => write("Test.app/Contents/MacOS/SpeedReader", "swift window"));
-
-  test("replaces the app's main program", () => {
-    write("window", "blood window");
-
-    installWindow(join(root, "Test.app"), join(root, "window"));
-
-    expect(read("Test.app/Contents/MacOS/SpeedReader")).toBe("blood window");
-  });
-
-  test("says how to build the window when it's missing", () => {
-    expect(() => installWindow(join(root, "Test.app"), join(root, "window")))
-      .toThrow('Run "make build-blood-window" first');
-    expect(read("Test.app/Contents/MacOS/SpeedReader")).toBe("swift window");
   });
 });
