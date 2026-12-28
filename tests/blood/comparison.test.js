@@ -5,9 +5,11 @@ import assert from 'node:assert/strict';
 import * as originalFocus from '../../SpeedReader/SpeedReaderExtension/Resources/rsvp/focus-point.js';
 import * as originalWords from '../../SpeedReader/SpeedReaderExtension/Resources/rsvp/word-processor.js';
 import * as originalChunks from '../../SpeedReader/SpeedReaderExtension/Resources/rsvp/chunk-builder.js';
+import * as originalSettings from '../../SpeedReader/SpeedReaderExtension/Resources/rsvp/settings-defaults.js';
 import * as bloodFocus from '../../blood/web/focus-point.js';
 import * as bloodWords from '../../blood/web/word-processor.js';
 import * as bloodChunks from '../../blood/web/chunk-builder.js';
+import * as bloodSettings from '../../blood/web/settings-defaults.js';
 
 const SEED = 494;
 const LETTERS = [...'abcdefghijklmnopqrstuvwxyzABCXYZ0123456789'];
@@ -94,6 +96,30 @@ describe('chunks', () => {
         const chunks = bloodChunks.buildChunks(words, chunkSize);
         assertSame(chunks, originalChunks.buildChunks(words, chunkSize), { text, chunkSize });
         if (chunks.length > 0) assert.strictEqual(chunks[0].words[0], words[0]);
+      }
+    }
+  });
+});
+
+describe('settings', () => {
+  const isFunction = (name) => typeof originalSettings[name] === 'function';
+
+  it('has the same exports and constants', () => {
+    const names = Object.keys(originalSettings).sort();
+    assert.deepStrictEqual(Object.keys(bloodSettings).sort(), names);
+    for (const name of names.filter((candidate) => !isFunction(candidate))) {
+      assertSame(bloodSettings[name], originalSettings[name], name);
+    }
+  });
+
+  it('limits and validates every kind of value the same way', () => {
+    const values = [
+      undefined, null, '', '300', 'center', 'black', {}, [], true,
+      NaN, Infinity, -Infinity, -1, -0.5, 0, 0.5, 1.5, 2, 2.5, 3.5, 24, 42.5, 96, 100, 250.5, 600, 1e9,
+    ];
+    for (const name of Object.keys(originalSettings).filter(isFunction)) {
+      for (const value of values) {
+        assertSame(bloodSettings[name](value), originalSettings[name](value), `${name}(${String(value)})`);
       }
     }
   });

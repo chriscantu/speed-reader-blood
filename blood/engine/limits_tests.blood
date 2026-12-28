@@ -1,0 +1,29 @@
+namespace reading_engine
+
+priv fn not_a_number() -> f64 { 0.0 / 0.0 }
+
+test "speed stays between 100 and 600" {
+    assert clamp_wpm(50.0) == 100.0
+    assert clamp_wpm(999.0) == 600.0
+}
+
+test "a fractional speed within the limits isn't rounded" {
+    assert clamp_wpm(250.5) == 250.5
+}
+
+test "text size stays between 24 and 96" {
+    assert clamp_font_size(10.0) == 24.0
+    assert clamp_font_size(200.0) == 96.0
+}
+
+test "words per flash are rounded, then limited to 1 to 3" {
+    assert clamp_chunk_size(1.5) == 2.0
+    assert clamp_chunk_size(0.0) == 1.0
+    assert clamp_chunk_size(9.0) == 3.0
+}
+
+test "a value that isn't a number becomes the default" {
+    assert clamp_wpm(not_a_number()) == 250.0
+    assert clamp_font_size(not_a_number()) == 42.0
+    assert clamp_chunk_size(not_a_number()) == 1.0
+}
