@@ -89,7 +89,7 @@ that were already in the original app.
 ### Do the tests notice mistakes?
 
 The port passed on the first try, so each rule was broken on purpose to check the tests. Every
-break was caught, but the original tests alone missed four of the eleven.
+break was caught, but the original tests alone missed three of the eleven.
 
 | Mistake made on purpose | Original tests | Comparison with the original |
 |---|---|---|
@@ -97,7 +97,7 @@ break was caught, but the original tests alone missed four of the eleven.
 | A rare space character left out | Missed | Caught |
 | Wrong sentence pause | Caught | Caught |
 | Groups cross sentences | Caught | Caught |
-| Wrong top speed | Missed by its own test file | Caught |
+| Wrong top speed | Caught by the playback tests, missed by the number limit tests | Caught |
 | Punctuation pause ignored | Caught | Caught |
 | Next sentence skips one | Caught | Caught |
 | Reading time not rounded up | Caught | Caught |
@@ -134,6 +134,7 @@ The WebAssembly file is 13 KB. Why Blood is slower wasn't profiled.
 | A1 | The AI told the user that Blood could mark sliders as adjustable, from a function signature, before reading the macOS code. The macOS code ignores it. | Corrected before design |
 | A2 | The AI's test app kept the name "SpeedReader" in its menu bar, so it looked like the installed app and settings were probably changed in the wrong one. | Extra rounds of user checks before porting |
 | A3 | The AI's first check that the original tests really run against Blood would have passed even without the redirect. Found by running it without the redirect on purpose. | Fixed before any result relied on it |
+| A4 | The check before each Safari run could pass with two test apps on, so results from the original could have counted as Blood's. Found by the independent review. | Fixed before any result relied on it |
 
 ## Unclear
 

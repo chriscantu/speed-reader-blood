@@ -48,4 +48,4 @@ build-blood-engine:
 test-blood: build-blood-engine
 	cd blood/engine && blood test
 	bun test --preload ./tests/blood/redirect.js $(BLOOD_PORTED_TESTS) tests/blood/redirect-proof.test.js
-	bun test tests/blood/comparison.test.js tests/blood/engine-loader.test.js
+	bun test tests/blood/comparison.test.js tests/blood/engine-loader.test.js tests/blood/reader-count.test.js
