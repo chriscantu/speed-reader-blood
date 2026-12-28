@@ -1,0 +1,17 @@
+namespace reading_engine
+
+priv fn is_trailing_punctuation(unit: u16) -> bool {
+    unit == '.' || unit == ',' || unit == '!' || unit == '?' || unit == ';' || unit == ':'
+}
+
+/// Position of the letter to highlight: about 30% into the word, ignoring trailing punctuation.
+/// Positions count UTF-16 units, as JavaScript strings do.
+@export("focus_index")
+pub fn focus_index(word: [u16]) -> u32 {
+    let length = word.len()
+    while length > 0 && is_trailing_punctuation(word[length - 1]) {
+        length -= 1
+    }
+    if length <= 3 { return 0 }
+    std.f64.floor(length.to_f64() * 0.3).to_u32()
+}

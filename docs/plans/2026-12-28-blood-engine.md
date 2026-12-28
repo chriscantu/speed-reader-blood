@@ -157,7 +157,7 @@ open "build/blood-app/SpeedReader Baseline.app"
   - `allocate(byteCount: number): number`: returns 0 for 0 bytes; throws if Blood can't allocate
   - `release(pointer: number, byteCount: number): void`: ignores pointer 0
   - `withText(text: string, use: (pointer: number, length: number) => T): T`: frees the copy afterwards
-- Produces (`redirect.js`): `REDIRECTED_MODULES`, the wrapper names ported so far. Tasks 3 to 6 each add theirs.
+- Produces (`ported-modules.js`): `REDIRECTED_MODULES`, the wrapper names ported so far. Tasks 3 to 6 each add theirs.
 
 - [ ] **Step 1: Write the Blood tests** in `focus_tests.blood`: `cat` gives 0, `hello,` gives 1, `knowledge` gives 2, an empty word gives 0, and `...` gives 0.
 
@@ -202,7 +202,7 @@ test-blood: build-blood-engine
 
 - [ ] **Step 8: Finish the setup.** Ignore `blood/web/engine.wasm`, lint `blood/web/**/*.js` with the browser globals, and add the new paths to `STRUCTURE.md`.
 
-- [ ] **Step 9: Write `scripts/measure-blood-build.ts`.** It copies `blood/engine` to a temporary folder and never touches the real one. For each of the four timings in the log it does 5 runs and prints the median, slowest and line count as a table row. "Empty" uses a new `BLOOD_CACHE_DIR` for each run. "Change" appends a unique function to a source file before each run. A failed command stops the script.
+- [ ] **Step 9: Write `scripts/measure-blood-build.ts`.** It copies `blood/engine` to a temporary folder and never touches the real one. For each of the four timings in the log it does 5 runs and prints the median, slowest and line count as a table row. "Empty" uses a new `BLOOD_CACHE_DIR` for each run. "Change" edits one line of an exported function before each run, so the compiled output changes. A failed command stops the script.
 
 - [ ] **Step 10: USER CHECK.** This proves that top-level `await` works in Safari before more code relies on it.
 
@@ -222,7 +222,7 @@ open "build/blood-app/SpeedReader Blood.app"
 
 **Files:**
 - Create: `blood/engine/words.blood`, `blood/engine/words_tests.blood`, `blood/web/word-processor.js`
-- Modify: `blood/engine/package.blood`, `tests/blood/redirect.js`, `tests/blood/comparison.test.js`, `Makefile`
+- Modify: `blood/engine/package.blood`, `tests/blood/ported-modules.js`, `tests/blood/comparison.test.js`, `Makefile`
 
 **Interfaces:**
 - Produces (Blood):

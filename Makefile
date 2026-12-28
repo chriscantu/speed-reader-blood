@@ -1,4 +1,4 @@
-.PHONY: test-js test-swift test-all lint-js lint-swift lint-all ci test-regression test-regression-baseline test-regression-blood
+.PHONY: test-js test-swift test-all lint-js lint-swift lint-all ci test-regression test-regression-baseline test-regression-blood build-blood-engine test-blood
 
 test-js:
 	bun test tests/js/*.test.js
@@ -33,3 +33,14 @@ test-regression-baseline:
 test-regression-blood:
 	EXPECT_ENGINE=blood bun test tests/blood/safari-engine.test.js
 	$(MAKE) test-regression
+
+# Original test files whose module is ported. Add one as each module moves to Blood.
+BLOOD_PORTED_TESTS = tests/js/focus-point.test.js
+
+build-blood-engine:
+	cd blood/engine && blood build reading_engine --target wasm32-unknown-unknown --emit cdylib -o ../web/engine.wasm
+
+test-blood: build-blood-engine
+	cd blood/engine && blood test
+	bun test --preload ./tests/blood/redirect.js $(BLOOD_PORTED_TESTS) tests/blood/redirect-proof.test.js
+	bun test tests/blood/comparison.test.js tests/blood/engine-loader.test.js

@@ -1,0 +1,6 @@
+/// SpeedReader's reading engine, compiled to WebAssembly for the Safari extension.
+Package {
+    name: "reading_engine"
+    toolchain: "0.0.25"
+    ffi: Ffi { symbols: ["focus_index"] }
+}
