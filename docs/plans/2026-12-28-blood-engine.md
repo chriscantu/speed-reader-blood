@@ -19,7 +19,7 @@
 - A failed load or a Blood crash throws. Never fall back to the JavaScript engine.
 - Never use the real app's bundle ID or its `group.com.speedreader.shared` settings store.
 - Built files aren't committed.
-- Before committing a module, add its row to `docs/blood-port/log.md` using the spec's counting rules. Count rounds as they happen.
+- Before committing a module, add its row to `docs/blood-port/log.md` using the spec's counting rules. Count rounds as they happen. Also add its rows for compile and build times (`bun run scripts/measure-blood-build.ts`) and for bugs found by stage.
 - Number formulas use `f64` in the original's order of operations, so rounding matches.
 - Before writing Blood, read `blood guide language`, `blood guide ffi` and `blood guide traps`.
 
@@ -47,6 +47,7 @@
 | `tests/blood/safari-engine.test.js` | Checks which engine Safari is running |
 | `scripts/build-blood-app.ts`, `tests/js/build-blood-app.test.js` | Assembles the test apps |
 | `scripts/measure-engine-speed.ts` | Speed comparison |
+| `scripts/measure-blood-build.ts` | Compile and build times |
 
 ### Shared records
 
@@ -145,7 +146,7 @@ open "build/blood-app/SpeedReader Baseline.app"
 ### Task 2: Engine loading and focus letter
 
 **Files:**
-- Create: `blood/engine/package.blood`, `blood/engine/focus.blood`, `blood/engine/focus_tests.blood`, `blood/web/engine-loader.js`, `blood/web/focus-point.js`, `tests/blood/redirect.js`, `tests/blood/redirect-proof.test.js`, `tests/blood/comparison.test.js`, `tests/blood/engine-loader.test.js`
+- Create: `scripts/measure-blood-build.ts`, `blood/engine/package.blood`, `blood/engine/focus.blood`, `blood/engine/focus_tests.blood`, `blood/web/engine-loader.js`, `blood/web/focus-point.js`, `tests/blood/redirect.js`, `tests/blood/redirect-proof.test.js`, `tests/blood/comparison.test.js`, `tests/blood/engine-loader.test.js`
 - Modify: `Makefile`, `.gitignore`, `eslint.config.js`, `STRUCTURE.md`
 
 **Interfaces:**
@@ -201,7 +202,9 @@ test-blood: build-blood-engine
 
 - [ ] **Step 8: Finish the setup.** Ignore `blood/web/engine.wasm`, lint `blood/web/**/*.js` with the browser globals, and add the new paths to `STRUCTURE.md`.
 
-- [ ] **Step 9: USER CHECK.** This proves that top-level `await` works in Safari before more code relies on it.
+- [ ] **Step 9: Write `scripts/measure-blood-build.ts`.** It copies `blood/engine` to a temporary folder and never touches the real one. For each of the four timings in the log it does 5 runs and prints the median, slowest and line count as a table row. "Empty" uses a new `BLOOD_CACHE_DIR` for each run. "Change" appends a unique function to a source file before each run. A failed command stops the script.
+
+- [ ] **Step 10: USER CHECK.** This proves that top-level `await` works in Safari before more code relies on it.
 
 ```fish
 make build-blood-engine
@@ -211,7 +214,7 @@ open "build/blood-app/SpeedReader Blood.app"
 
   The user turns off SpeedReader Baseline in Safari, turns on **SpeedReader Blood**, and runs `make test-regression-blood`. The results must match the baseline. If the reader doesn't load, use the spec's fallback: load the engine in a changed copy of `content.js` before it imports the overlay.
 
-- [ ] **Step 10: Log and commit** `feat: run the focus letter in Blood`
+- [ ] **Step 11: Log and commit** `feat: run the focus letter in Blood`
 
 ---
 

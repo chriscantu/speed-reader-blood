@@ -21,6 +21,22 @@ The user ran one planned check: both prototypes worked in Safari on wikipedia.or
 | Piece | Original tests | Translated tests | Compile-and-fix rounds | Test-and-fix rounds | User interventions | Blood problems | AI problems | Unclear |
 |---|---|---|---|---|---|---|---|---|
 
+### Compile and build times
+
+Median of 5 runs, in seconds, measured when each piece was finished. "Empty" means an empty cache;
+"change" means after a one-line change. The JavaScript original has no compile step.
+
+| Piece | Lines of Blood | Check, empty | Check, change | Build, empty | Build, change |
+|---|---|---|---|---|---|
+
+### Bugs found, by stage
+
+Mistakes in the port, counted once at the stage that first caught them. The last column counts bugs
+that were already in the original app.
+
+| Piece | Compile | Blood tests | Original tests | Comparison | Safari | Original-app bugs |
+|---|---|---|---|---|---|---|
+
 ## Blood problems
 
 | # | Problem | Effect |

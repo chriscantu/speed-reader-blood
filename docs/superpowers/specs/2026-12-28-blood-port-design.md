@@ -244,6 +244,8 @@ finished and before the next one starts.
 | Blood problems | Numbered, with the effect |
 | AI problems | Numbered, with the effect |
 | Unclear | Numbered, with both possible causes |
+| Compile and build times | Median of 5 runs, measured by script when the piece is finished: first check with an empty cache, check after a one-line change, and WebAssembly build with an empty cache and after a one-line change |
+| Bugs found, by stage | Mistakes in the port, counted once at the stage that first caught them: compile, Blood tests, original tests, comparison, or Safari. Original-app bugs found during the piece are counted separately |
 
 **Whose problem is it?** It's Blood's if Blood didn't do what its documentation says, lacked
 something the port needed, or gave a misleading error. It's the AI's if the documentation gave the
