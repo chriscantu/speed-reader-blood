@@ -151,9 +151,27 @@ under 100 ms.
 | Engine | Median | Slowest |
 |---|---|---|
 | Original JavaScript | 2.6 ms | 4.1 ms |
-| Blood | 5.1 ms | 7.5 ms |
+| Blood, as first ported | 5.1 ms | 7.5 ms |
+| Blood, with leaner connecting code | 3.2 ms | 5.2 ms |
 
-The WebAssembly file is 13 KB. Why Blood is slower wasn't profiled.
+The WebAssembly file is 13 KB.
+
+**Blood's own code wasn't the slow part.** Timing each step of the first port (median of 200 runs, about
+4.5 ms in total) showed:
+
+| Step | Time |
+|---|---|
+| Blood splits and groups the words | 1.0 ms |
+| JavaScript copies the text into Blood's memory | 0.2 ms |
+| JavaScript turns Blood's records back into word and chunk objects | 3.4 ms |
+
+The AI had written the last step with a temporary object for every word (A10). Plain loops removed most of
+that cost. What remains comes mainly from the design: the reader needs JavaScript objects, so every
+word is built a second time. Another language compiled to WebAssembly would have a similar cost.
+
+The first open of an article matters most, because the code hasn't warmed up yet. It took 10.6 ms at first
+and takes 6.2 ms now, against 4.6 ms for the original (median of 15 fresh starts). None of this was
+measured in Safari itself.
 
 ## App window (stage 2)
 
@@ -227,6 +245,7 @@ the real key with a slider in focus.
 | A7 | The AI added Page Down to scroll the page (B12), without noticing that a focused slider also uses that key. The reading speed dropped from 250 to 100, and was saved, when someone only wanted to scroll. | Found by the independent review, not by the tests. Fixed, with a test that presses the real key |
 | A8 | The AI left the "Words per flash" buttons without a spoken name for the group, so VoiceOver doesn't say what 1, 2 and 3 are for. The Swift app names them. | Found by the user with VoiceOver. Not fixed |
 | A9 | The AI's code for receiving Safari's errors could freeze the window if macOS woke it with nothing to read, ran two errors together, and showed nothing for an error without text. | Found by the independent review, by reading and by trial. Fixed, with a test for each |
+| A10 | The AI's JavaScript for reading Blood's results created a temporary object for every word. It reported the slowdown without looking for the cause. | Opening an article took about twice as long as the original. Found when the user asked why. Fixed after the port was finished |
 
 ## Unclear
 
