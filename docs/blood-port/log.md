@@ -129,7 +129,7 @@ The Swift tests can't run against Blood, so they were translated, which is weake
 |---|---|---|---|---|---|---|---|
 | Settings storage | 47 of 62 | 5 | 4 | 0 | 0 | B10, B11 | None |
 | Onboarding rules | 24 of 25 | 2 | 1, a function the tests couldn't see | 0 | 0 | None | None |
-| Settings screen | None. The Swift app has no unit tests for it | 24 | 4 | 7 | 1, two layout bugs found in the real window | B12 to B15 | A5, A6 |
+| Settings screen | None. The Swift app has no unit tests for it | 26 | 4 | 8 | 1, two layout bugs found in the real window | B12 to B15, B18 | A5 to A7 |
 | Setup screen and Safari button | None. The Swift app has only UI tests for it | 5 | 2 | 2 | 0. All user checks passed | B16, B17 | None |
 | Walkthrough | None. The Swift app has only UI tests for it | 6 | 0 | 0 | 0. All user checks passed | None | None |
 
@@ -141,10 +141,17 @@ The Swift tests can't run against Blood, so they were translated, which is weake
 | Settings screen | 4.44 | 1.11 |
 | Setup screen and walkthrough, the whole window | 4.89 | 1.18 |
 
-**Do the tests notice mistakes?** Four rules in settings storage were broken on purpose: the top speed, a
-saved font name, deleting the old theme, and checking a number's type. Every break was caught. On the settings screen, five were: saving unchanged
-values, the text size step, the scroll direction, the smallest preview size, and what a menu tells
-VoiceOver. Every break was caught.
+**Do the tests notice mistakes?** Rules were broken on purpose to find out.
+
+| Piece | Caught | What was broken |
+|---|---|---|
+| Settings storage | 4 of 4 | The top speed, a saved font name, deleting the old theme, checking a number's type |
+| Onboarding rules | Not tried | |
+| Settings screen | 5 of 5 | Saving unchanged values, the text size step, the scroll direction, the smallest preview size, what a menu tells VoiceOver |
+| Setup screen and walkthrough | 3 of 4 | Saving steps during a replay, "Back" on step 1, where a replay starts. The one missed, asking to finish setup during a replay, changes nothing for the user because a second rule also blocks it |
+
+**Independent review:** one important bug, A7, now fixed. The tests had missed it, because none of them pressed
+the real key with a slider in focus.
 
 ## Blood problems
 
@@ -167,6 +174,7 @@ VoiceOver. Every break was caught.
 | B15 | Blood's UI library draws the page behind the window's title bar and hides the title, and nothing in its test window shows this. | "Reading Speed" appeared under the window buttons. The app now draws its own title bar area |
 | B16 | The clock can't be provided to `main` by its usual name, only as `std.sys.Clock.Live`. The error is the same "unsupported construct: provide" as B10. All tests passed; only the full build refused it. | One extra round, and four trial builds to find the cause |
 | B17 | `speak`, a library function that tests use to read a control's spoken label, garbles characters such as "—". The labels sent to VoiceOver are fine. | One test had to find its button another way |
+| B18 | The library's slider takes Page Up and Page Down for itself, with no option to turn that off. | The app removes those two key bindings from the library's own list, which could break with a new version |
 
 ## AI problems
 
@@ -178,6 +186,7 @@ VoiceOver. Every break was caught.
 | A4 | The check before each Safari run could pass with two test apps on, so results from the original could have counted as Blood's. Found by the independent review. | Fixed before any result relied on it |
 | A5 | Several of the AI's screen tests were wrong at first: they matched "Words per minute, lower" when looking for "Words per minute", and assumed focusing a control scrolls to it. | Extra test rounds. The second led to finding B12 |
 | A6 | The AI shrank the preview text in proportion to its size, but San Francisco spaces small letters wider. | "the quick brown" wrapped at 96px. Only the real window showed it, because Blood's test font has even spacing |
+| A7 | The AI added Page Down to scroll the page (B12), without noticing that a focused slider also uses that key. The reading speed dropped from 250 to 100, and was saved, when someone only wanted to scroll. | Found by the independent review, not by the tests. Fixed, with a test that presses the real key |
 
 ## Unclear
 

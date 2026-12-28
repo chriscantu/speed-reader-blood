@@ -79,9 +79,16 @@ fn slider_row(mut v: ui.View<Msg>, key: str, spec: SliderRow, on_step: |bool| ->
             min: spec.min.to_f32(), max: spec.max.to_f32(), step: spec.step.to_f32(), width: slider_width
         }
         ui.kit.slider(mut v, "slider", spec.label, spec.value.to_f32(), range, THEME) { to => on_slide(std.f32.round(to).to_i64()) }
+        leave_page_keys_to_the_page(mut v, v.scope_id().child("slider").child("action"))
         limit_label(mut v, "max", spec.max)
         ui.kit.icon_button(mut v, "higher", "${spec.label}, higher", "plus", .Lg, .Secondary, THEME, on_step(true))
     }
+}
+
+/// The library's slider uses Page Up and Page Down for ten steps, which would change a setting when
+/// someone only wants to scroll. It has no option for this, so the two key bindings are removed.
+fn leave_page_keys_to_the_page(mut v: ui.View<Msg>, slider: ui.Id) {
+    v.decl.keys.retain(|bind| bind.owner != slider || (bind.key != .PageUp && bind.key != .PageDown))
 }
 
 fn limit_label(mut v: ui.View<Msg>, key: str, limit: i64) {

@@ -237,3 +237,38 @@ test "in a short window, scrolling lets Tab reach the last control and the first
     for _ in 0..4u64 { scroll_page(mut window, mut app, false); redraw(mut window, app) }
     assert tab_to(mut window, mut app, first)
 }
+
+/// Notes each scroll in a text field of the state, because this callback can't change a test's variables.
+fn note_scrolls(mut app: AppState, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    for effect in apply(mut app, msg) {
+        if effect is .ScrollPage { down } { app.app_path = "${app.app_path}${if down { "down " } else { "up " }}" }
+    }
+    cmds
+}
+
+fn press_key(mut window: ui.Scene<Msg>, mut app: AppState, focused: ui.Id, key: ui.KeyIn) {
+    assert tab_to(mut window, mut app, focused)
+    window.input_with(mut app, .Key { key }, draw_app, note_scrolls)
+    redraw(mut window, app)
+}
+
+test "Page Down and Page Up scroll the page, even from a slider" {
+    for label in ["Words per minute", "Font size"] {
+        let app = ready_app()
+        let before = app.settings
+        let window = open_window(app, 520.0, 900.0)
+        let slider = id_of(window, label)
+        press_key(mut window, mut app, slider, .PageDown)
+        press_key(mut window, mut app, slider, .PageUp)
+        assert app.settings == before
+        assert app.app_path == "down up "
+    }
+}
+
+test "the arrow keys still move a slider one step" {
+    let app = ready_app()
+    let window = open_window(app, 520.0, 900.0)
+    let before = app.settings.wpm
+    press_key(mut window, mut app, id_of(window, "Words per minute"), .Right)
+    assert app.settings.wpm == before + WPM_STEP
+}

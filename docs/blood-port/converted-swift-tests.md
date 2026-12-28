@@ -5,8 +5,9 @@ translated. They keep their Swift names and live in `blood/app/*_tests.blood`. R
 `make test-blood-window`.
 
 This is weaker evidence than the reading engine's original tests, which run unmodified: here the AI
-wrote both the code and the tests. To check the tests, the AI broke the code on purpose and confirmed
-that a test failed each time. The log lists those checks.
+wrote both the code and the tests. To check most of the tests, the
+AI broke the code on purpose and looked for a failing test. The [log](log.md) lists what was caught, what
+was missed and what wasn't tried.
 
 | Swift file | Tests | Translated | Left out |
 |---|---|---|---|
@@ -23,4 +24,4 @@ that a test failed each time. The log lists those checks.
 | `testAppGroupUnavailableWithInvalidSuite` | Makes the same check as `testAppGroupAvailableWithInjectedDefaults` |
 | `testRecordWalkthroughStep` | Covers iOS only |
 
-The 14 Swift UI tests are covered by a manual checklist instead.
+The 14 Swift UI tests are covered by a [manual checklist](window-checklist.md) instead.
