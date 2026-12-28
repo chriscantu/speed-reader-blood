@@ -1,7 +1,7 @@
-// Checks which engine Safari is running, so a regression run can't pass against the wrong one.
+// Checks the engine and settings before a regression run, so its results can be trusted.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { setupTestPage, ensureOverlayOpen, execJS } from '../regression/helpers.js';
+import { setupTestPage, ensureOverlayOpen, execJS, queryState } from '../regression/helpers.js';
 
 const expected = process.env.EXPECT_ENGINE;
 
@@ -12,5 +12,11 @@ describe('Safari engine', () => {
     await ensureOverlayOpen();
     const marker = execJS("document.documentElement.getAttribute('data-speedreader-engine') || ''");
     assert.strictEqual(marker, expected === 'blood' ? 'blood' : '');
+  });
+
+  it('starts with the settings the regression tests assume', async () => {
+    const { chunkSize, alignment } = await queryState();
+    assert.strictEqual(chunkSize, 1, 'Set words per flash to 1 in the test app, then run this again');
+    assert.strictEqual(alignment, 'orp', 'Set alignment to the focus letter in the test app, then run this again');
   });
 });

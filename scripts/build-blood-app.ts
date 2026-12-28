@@ -6,7 +6,7 @@
 
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { extname, join, resolve } from "node:path";
+import { dirname, extname, join, resolve } from "node:path";
 
 const REPO_ROOT = resolve(import.meta.dir, "..");
 const OUTPUT_DIR = join(REPO_ROOT, "build/blood-app");
@@ -143,7 +143,10 @@ function main(): void {
   }
   const sourceDir = copyRenamedSource(variant);
   const builtApp = buildUnsigned(sourceDir, variant);
-  console.log(`Built ${assembleApp(builtApp, sourceDir, variant)}`);
+  const app = assembleApp(builtApp, sourceDir, variant);
+  // Safari can list every copy of the extension it finds, so keep only the finished app.
+  rmSync(dirname(builtApp), { recursive: true, force: true });
+  console.log(`Built ${app}`);
 }
 
 if (import.meta.main) main();
