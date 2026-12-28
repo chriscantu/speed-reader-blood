@@ -3,13 +3,21 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import * as originalFocus from '../../SpeedReader/SpeedReaderExtension/Resources/rsvp/focus-point.js';
+import * as originalWords from '../../SpeedReader/SpeedReaderExtension/Resources/rsvp/word-processor.js';
 import * as bloodFocus from '../../blood/web/focus-point.js';
+import * as bloodWords from '../../blood/web/word-processor.js';
 
 const SEED = 494;
 const LETTERS = [...'abcdefghijklmnopqrstuvwxyzABCXYZ0123456789'];
 const PUNCTUATION = [...'.,!?;:()[]"\'»«”’…-—}{'];
 const UNUSUAL = ['😀', '👍🏽', '\ud83d', '\ude00', 'e\u0301', '漢', 'ß'];
 const WORD_PARTS = [...LETTERS, ...LETTERS, ...PUNCTUATION, ...UNUSUAL];
+// Everything JavaScript's \s matches, then characters that look like spaces but aren't in it.
+const SPACES = [...' \t\n\v\f\r\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff'];
+const NOT_SPACES = [...'\u200b\u180e\u0085\u2060\u00ad'];
+const TEXT_PARTS = [...WORD_PARTS, ...SPACES, ...NOT_SPACES];
+// Mostly sentence-ending marks, to exercise the brackets and quotes rule.
+const ENDING_PARTS = [...'ab.!?.!?[]()"\'»)}],:;”'];
 
 // mulberry32: a small seeded generator, so a failure can be reproduced.
 function createRandom(seed) {
@@ -42,6 +50,34 @@ describe('focus letter', () => {
         assertSame(focus, originalFocus.calculateFocusPoint(word), word);
       }
       assertSame(bloodFocus.splitWordAtFocus(word), originalFocus.splitWordAtFocus(word), word);
+    }
+  });
+});
+
+describe('words', () => {
+  it('splits 2,000 random texts the same way', () => {
+    const random = createRandom(SEED);
+    for (let i = 0; i < 2_000; i++) {
+      const text = randomText(random, TEXT_PARTS, 200);
+      assertSame(bloodWords.processText(text), originalWords.processText(text), text);
+    }
+  });
+
+  it('gives 20,000 random words the same delay', () => {
+    const random = createRandom(SEED);
+    for (let i = 0; i < 20_000; i++) {
+      const word = randomText(random, i % 2 === 0 ? ENDING_PARTS : WORD_PARTS, 10);
+      for (const baseDelay of [100, 240]) {
+        const delay = bloodWords.calculateDelay(word, baseDelay);
+        const expected = originalWords.calculateDelay(word, baseDelay);
+        if (delay !== expected) assertSame(delay, expected, word);
+      }
+    }
+  });
+
+  it('converts every speed to the same delay', () => {
+    for (let wpm = 0; wpm <= 1_000; wpm++) {
+      assertSame(bloodWords.wpmToDelay(wpm), originalWords.wpmToDelay(wpm), wpm);
     }
   });
 });

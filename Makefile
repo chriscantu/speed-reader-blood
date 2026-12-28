@@ -25,17 +25,20 @@ ci: lint-all test-all
 test-regression:
 	bun test tests/regression/*.test.js
 
-# Check which engine Safari runs before trusting the regression results.
+# Check which engine Safari runs before trusting the regression results. Some regression tests
+# step through many words, which takes longer than Bun's default limit of 5 seconds.
+SAFARI_TESTS = bun test --timeout 120000 tests/regression/*.test.js
+
 test-regression-baseline:
 	EXPECT_ENGINE=javascript bun test tests/blood/safari-engine.test.js
-	$(MAKE) test-regression
+	$(SAFARI_TESTS)
 
 test-regression-blood:
 	EXPECT_ENGINE=blood bun test tests/blood/safari-engine.test.js
-	$(MAKE) test-regression
+	$(SAFARI_TESTS)
 
 # Original test files whose module is ported. Add one as each module moves to Blood.
-BLOOD_PORTED_TESTS = tests/js/focus-point.test.js
+BLOOD_PORTED_TESTS = tests/js/focus-point.test.js tests/js/word-processor.test.js
 
 build-blood-engine:
 	cd blood/engine && blood build reading_engine --target wasm32-unknown-unknown --emit cdylib -o ../web/engine.wasm

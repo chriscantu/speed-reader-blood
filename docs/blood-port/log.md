@@ -21,6 +21,7 @@ The user ran one planned check: both prototypes worked in Safari on wikipedia.or
 | Piece | Original tests | Translated tests | Compile-and-fix rounds | Test-and-fix rounds | User interventions | Blood problems | AI problems | Unclear |
 |---|---|---|---|---|---|---|---|---|
 | Focus letter | 13 of 13 | Task 8 | 0 (a prototype came first) | 0 | 0 | None | None | None |
+| Words and delays | 34 of 34 | Task 8 | 0 | 0 | 0 | None | None | None |
 
 ### Compile and build times
 
@@ -30,6 +31,7 @@ Median of 5 runs, in seconds, measured when each piece was finished. "Empty" mea
 | Piece | Lines of Blood | Check, empty | Check, change | Build, empty | Build, change |
 |---|---|---|---|---|---|
 | Focus letter | 17 | 0.18 | 0.02 | 2.94 | 0.12 |
+| Focus letter, words and delays | 137 | 0.19 | 0.02 | 3.04 | 0.14 |
 
 ### Bugs found, by stage
 
@@ -38,7 +40,8 @@ that were already in the original app.
 
 | Piece | Compile | Blood tests | Original tests | Comparison | Safari | Original-app bugs |
 |---|---|---|---|---|---|---|
-| Focus letter | 0 | 0 | 0 | 0 | Not run yet | 0 |
+| Focus letter | 0 | 0 | 0 | 0 | Opens and highlights correctly. Test run incomplete | 1 (bug 10) |
+| Words and delays | 0 | 0 | 0 | 0 | Not run yet | 0 |
 
 ## Blood problems
 

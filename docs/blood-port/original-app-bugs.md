@@ -25,6 +25,7 @@ original code first.
 | 7 | A comma followed by a closing quote (`hello,"`) gets no pause, though a full stop in the same place does. | `rsvp/word-processor.js`, `calculateDelay()` | Ran it |
 | 8 | Left and right arrow keys can't move the reading-position slider. The code checks whether the slider has focus, but the closed shadow root hides that, so the keys always jump by sentence. | `rsvp/overlay.js`, `_boundKeyHandler` | Read it |
 | 9 | On macOS, the "Settings Sync Unavailable" message gives the iOS path (Settings → Apps → SpeedReader). | `Views/SettingsView.swift` | Read it |
+| 10 | Safari 27.3's [Adaptive Dark Mode](https://webkit.org/blog/18541/introducing-adaptive-dark-mode/) recolors the reader, so the paper you chose isn't the one you see. The likely cause is that the reader never declares its color scheme; WebKit documents `color-scheme: light only` as the way for an element to opt out. A fix isn't tested yet. | `rsvp/overlay.css`, the `:host([data-paper=...])` rules | Seen by the user in Safari; cause found by reading |
 
 ## Questions, not clear bugs
 
@@ -38,3 +39,4 @@ original code first.
 | Q6 | An app window that's already open doesn't show changes made in the reader until it's reopened. | `Models/Settings.swift` | Read it |
 | Q7 | The "Settings Sync Unavailable" warning may rarely appear, because macOS may not report a missing permission the way the code expects. | `Models/Settings.swift` | Suspected only |
 | Q8 | With 2 or 3 words per flash, raising the text size stops making the words bigger, though the size setting goes to 96px. The reader's card is at most 520px wide, and each group is shrunk separately to fit. Long groups therefore look smaller than short ones, and the size can jump from flash to flash. Reported by the user during the baseline check. | `rsvp/overlay.css` (`.sr-card`), `rsvp/overlay.js` (`_scaleWordToFit()`) | Reported by the user. Measured in Chrome: this repo and the installed app sized text identically in 4 fonts, and long groups stopped growing at 25 to 49px while short ones reached 96px. In Safari the user confirmed that the setting reaches 96px in the test app too |
+| Q9 | Some Safari tests step through many words and can't finish in Bun's default 5 seconds. When one times out, Bun then refuses to load later test files, so they silently don't run. The Blood port's Safari targets use a 2-minute limit. | `Makefile`, `test-regression` | Seen in the Blood test run; not yet confirmed on the original engine |

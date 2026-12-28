@@ -1,0 +1,120 @@
+namespace reading_engine
+
+/// One word of the article. `start` and `end` are positions in the text, `end` not included.
+@repr(C) @derive(Copy)
+pub struct Word {
+    start: u32
+    end: u32
+    /// 1 when the word starts a sentence, otherwise 0.
+    sentence_start: u32
+    /// 0 for no pause, 1 after a clause (`,` `:` `;`), 2 after a sentence.
+    pause: u32
+}
+
+/// The characters JavaScript's `\s` matches, so words split exactly as in the original.
+priv fn is_space(unit: u16) -> bool {
+    (unit >= 0x09 && unit <= 0x0D)
+        || unit == 0x20
+        || unit == 0xA0
+        || unit == 0x1680
+        || (unit >= 0x2000 && unit <= 0x200A)
+        || unit == 0x2028
+        || unit == 0x2029
+        || unit == 0x202F
+        || unit == 0x205F
+        || unit == 0x3000
+        || unit == 0xFEFF
+}
+
+priv fn is_sentence_mark(unit: u16) -> bool {
+    unit == '.' || unit == '!' || unit == '?'
+}
+
+/// `'`, `"`, `)`, `]`, `}` and `»`. Curly quotes are missing, as in the original.
+priv fn is_closing_mark(unit: u16) -> bool {
+    unit == 0x27 || unit == 0x22 || unit == ')' || unit == ']' || unit == '}' || unit == 0xBB
+}
+
+/// Position just past the first `target` at or after `from`, or 0 when there is none.
+priv fn position_after(word: [u16], target: u16, from: u64) -> u64 {
+    for i in from..word.len() {
+        if word[i] == target { return i + 1 }
+    }
+    0
+}
+
+/// True when everything from `from` on is closing marks, `[...]` groups or `(...)` groups.
+priv fn only_closers_from(word: [u16], from: u64) -> bool {
+    let position = from
+    while position < word.len() {
+        let unit = word[position]
+        if is_closing_mark(unit) {
+            position += 1
+            continue
+        }
+        if unit != '[' && unit != '(' { return false }
+        let closer: u16 = if unit == '[' { ']' } else { ')' }
+        position = position_after(word, closer, position + 1)
+        if position == 0 { return false }
+    }
+    true
+}
+
+priv fn ends_sentence(word: [u16]) -> bool {
+    for i in 0..word.len() {
+        if is_sentence_mark(word[i]) && only_closers_from(word, i + 1) { return true }
+    }
+    false
+}
+
+/// The pause a word calls for, as stored in `Word.pause`.
+pub fn pause_after(word: [u16]) -> u32 {
+    if word.len() == 0 { return 0 }
+    if ends_sentence(word) { return 2 }
+    let last = word[word.len() - 1]
+    if last == ',' || last == ':' || last == ';' { return 1 }
+    0
+}
+
+/// Lengthens a delay in milliseconds for a pause.
+pub fn pause_delay(pause: u32, base_delay: f64) -> f64 {
+    if pause == 2 { return std.f64.round(base_delay * 1.5) }
+    if pause == 1 { return std.f64.round(base_delay * 1.2) }
+    base_delay
+}
+
+/// Splits text at spaces and returns the number of words. `words` needs room for one word per
+/// two units of text, rounded up.
+@export("split_words")
+pub fn split_words(text: [u16], mut words: [Word]) -> u32 {
+    let count: u64 = 0
+    let start: u64 = 0
+    let starts_sentence = true
+    for i in 0..text.len() + 1 {
+        if i < text.len() && !is_space(text[i]) { continue }
+        if i > start {
+            let pause = pause_after(text[start..i])
+            words[count] = Word {
+                start: start.to_u32()
+                end: i.to_u32()
+                sentence_start: if starts_sentence { 1 } else { 0 }
+                pause
+            }
+            count += 1
+            starts_sentence = pause == 2
+        }
+        start = i + 1
+    }
+    count.to_u32()
+}
+
+@export("word_delay")
+pub fn word_delay(word: [u16], base_delay: f64) -> f64 {
+    pause_delay(pause_after(word), base_delay)
+}
+
+/// Milliseconds per word at a speed in words per minute.
+@export("wpm_to_delay")
+pub fn wpm_to_delay(wpm: f64) -> f64 {
+    std.f64.round(60000.0 / wpm)
+}

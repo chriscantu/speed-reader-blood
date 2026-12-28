@@ -1,0 +1,78 @@
+namespace reading_engine
+
+/// Room for 8 words, more than any text below needs.
+priv fn empty_words() -> [Word; 8] {
+    [Word { start: 0, end: 0, sentence_start: 0, pause: 0 }; 8]
+}
+
+test "a space separates words" {
+    let text: [u16] = ['o', 'n', 'e', ' ', 't', 'w', 'o']
+    let words = empty_words()
+    assert split_words(text, mut words) == 2
+    assert words[1].start == 4
+    assert words[1].end == 7
+}
+
+test "a non-breaking space separates words" {
+    let text: [u16] = ['a', 0xA0, 'b']
+    let words = empty_words()
+    assert split_words(text, mut words) == 2
+}
+
+test "text of only spaces has no words" {
+    let text: [u16] = [' ', 0xFEFF, 0x2028]
+    let words = empty_words()
+    assert split_words(text, mut words) == 0
+}
+
+test "the word after a full stop starts a sentence" {
+    let text: [u16] = ['e', 'n', 'd', '.', ' ', 'G', 'o', ' ', 'o', 'n']
+    let words = empty_words()
+    assert split_words(text, mut words) == 3
+    assert words[0].sentence_start == 1
+    assert words[1].sentence_start == 1
+    assert words[2].sentence_start == 0
+}
+
+test "a sentence can end with a straight quote" {
+    let word: [u16] = ['d', 'o', 'n', 'e', '.', '"']
+    assert pause_after(word) == 2
+}
+
+test "a sentence can end with a bracketed note and a quote" {
+    let word: [u16] = ['e', 'n', 'd', '.', '[', '1', '0', ']', '"']
+    assert pause_after(word) == 2
+}
+
+test "an unclosed bracket doesn't end a sentence" {
+    let word: [u16] = ['e', 'n', 'd', '.', '[', '1']
+    assert pause_after(word) == 0
+}
+
+test "a curly closing quote gets no pause, as in the original (bug 6)" {
+    let word: [u16] = ['d', 'o', 'n', 'e', '.', 0x201D]
+    assert pause_after(word) == 0
+}
+
+test "a comma gets a clause pause" {
+    let word: [u16] = ['h', 'i', ',']
+    assert pause_after(word) == 1
+}
+
+test "a comma before a quote gets no pause, as in the original (bug 7)" {
+    let word: [u16] = ['h', 'i', ',', '"']
+    assert pause_after(word) == 0
+}
+
+test "pauses lengthen the delay" {
+    let sentence_end: [u16] = ['h', 'i', '.']
+    let clause: [u16] = ['h', 'i', ',']
+    let plain: [u16] = ['h', 'i']
+    assert word_delay(sentence_end, 240.0) == 360.0
+    assert word_delay(clause, 240.0) == 288.0
+    assert word_delay(plain, 240.0) == 240.0
+}
+
+test "250 words per minute is 240 ms per word" {
+    assert wpm_to_delay(250.0) == 240.0
+}
