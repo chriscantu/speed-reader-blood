@@ -51,15 +51,16 @@ Turn VoiceOver on or off with Command-F5. Move with Control-Option-Right Arrow.
 
 | # | Screen | Listen for | Result |
 |---|---|---|---|
-| 12 | Setup | The heading, all four steps, both buttons | Not reported |
-| 13 | Walkthrough | "Step 1 of 4", each title and text, one description for each picture | Not reported |
+| 12 | Setup | The heading, all four steps, both buttons | Left out |
+| 13 | Walkthrough | "Step 1 of 4", each title and text, one description for each picture | Left out |
 | 14 | Settings | A name and value for every slider, switch and menu, and the + and − buttons | Three gaps, below |
 
 - VoiceOver doesn't say which page this is.
 - The speed slider is read on a 0 to 100 scale, not in words per minute.
 - The "Words per flash" buttons are read without saying what they're for.
 
-The user chose not to fix these in the Blood version, because the reader is made for sighted people.
+The user chose not to fix these in the Blood version, and to leave out checks 12 and 13, because the
+reader is made for sighted people.
 
 ## Keyboard
 
@@ -72,3 +73,4 @@ The user chose not to fix these in the Blood version, because the reader is made
 | # | Check | Result |
 |---|---|---|
 | 16 | The Safari button, "Done" then "Skip", the preview font, fn+↓ in a short window, and Command-Q all work as before | Passed |
+| 17 | After the later startup changes, the app opens normally | Passed |
