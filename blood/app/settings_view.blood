@@ -1,0 +1,314 @@
+/// The settings screen. Wording matches SettingsView.swift.
+namespace speedreader
+
+const THEME: ui.tokens.Theme = .Dark
+const PAGE_PAD: f32 = 24.0
+const CARD_PAD: f32 = 16.0
+const CARD_BORDER: f32 = 1.0
+const ROW_GAP: f32 = 8.0
+const STEP_BUTTON: f32 = 40.0
+const LIMIT_WIDTH: f32 = 28.0
+const PICKER_WIDTH: f32 = 210.0
+const SEGMENTS_WIDTH: f32 = 160.0
+/// Less than a full window, so the last control seen stays on screen.
+const PAGE_SCROLL_SHARE: f32 = 0.8
+const MIN_PREVIEW_SCALE: f32 = 0.3
+
+const WARNING_INK: u32 = 0xff9f0a
+/// Matches `--sr-accent` in overlay.css.
+const FOCUS_LETTER_INK: u32 = 0x0891b2
+
+const FONTS: [ReaderFont; 5] = [.System, .OpenDyslexic, .NewYork, .Georgia, .Menlo]
+const PAPERS: [Paper; 4] = [.White, .Cream, .Slate, .Black]
+const ALIGNMENTS: [Alignment; 2] = [.FocusLock, .Center]
+
+pub fn draw_settings(app: AppState, mut v: ui.View<Msg>) {
+    let card_width = v.width() - 2.0 * PAGE_PAD
+    let row_width = card_width - 2.0 * (CARD_PAD + CARD_BORDER)
+    v.key(.PageUp, ui.Mods {}, .ScrollPage { down: false })
+    v.key(.PageDown, ui.Mods {}, .ScrollPage { down: true })
+    v.scroll("page", ui.Box.fill()) { mut v =>
+        let page = v.style(ui.Style { pad: ui.Insets.xy(PAGE_PAD, 16.0) })
+        v.col("content", ui.Box { gap: 12.0, style: page }) { mut v =>
+            if !app.sync_available { sync_warning(mut v) }
+            section_title(mut v, "speed_title", "Reading Speed")
+            speed_card(mut v, app.settings, row_width)
+            v.text("speed_note", "Pauses briefly on periods, commas, and other punctuation for easier comprehension.", quiet_text(mut v))
+            section_title(mut v, "look_title", "Appearance")
+            appearance_card(mut v, app, row_width)
+            ui.kit.button(mut v, "replay", "How to Use in Safari", ui.kit.ButtonStyle { size: .Lg }, THEME, .Replay)
+        }
+    }
+}
+
+/// Scrolls most of a window height. The library has no key for this, and its Tab key reaches only the
+/// controls that are on screen, so a short window needs it.
+pub fn scroll_page(mut scene: ui.Scene<Msg>, mut app: AppState, down: bool) {
+    let size = scene.slab.v.vp()
+    let distance = size.h * PAGE_SCROLL_SHARE
+    scene.input_with(mut app, .Wheel {
+        x: size.w * 0.5, y: size.h * 0.5, dy: if down { distance } else { -distance }
+    }, draw_settings, |mut _app, move _msg, move cmds| cmds)
+}
+
+// --- Shared pieces ---
+
+fn ink_text(mut v: ui.View<Msg>, size: f32, face: u8, ink: ui.Color) -> ui.StyleId {
+    v.style(ui.Style { font: ui.Font.sized(size, face), color: .Some(ink) })
+}
+
+fn body_text(mut v: ui.View<Msg>) -> ui.StyleId { ink_text(mut v, 15.0, ui.FACE_REGULAR, ui.Theme.dark().text) }
+fn quiet_text(mut v: ui.View<Msg>) -> ui.StyleId { ink_text(mut v, 13.0, ui.FACE_REGULAR, ui.Theme.dark().muted) }
+
+fn section_title(mut v: ui.View<Msg>, key: str, title: str) {
+    v.text(key, title, ink_text(mut v, 13.0, ui.FACE_SEMIBOLD, ui.Theme.dark().muted))
+    v.describe_heading()
+}
+
+fn card(mut v: ui.View<Msg>, key: str, side_pad: f32, body: |mut ui.View<Msg>| -> ()) {
+    let colors = ui.Theme.dark()
+    let look = v.style(ui.Style {
+        pad: ui.Insets.xy(side_pad, CARD_PAD), radius: 12.0, bg: .Some(colors.surface)
+        border_w: CARD_BORDER, border: .Some(colors.border)
+    })
+    v.col(key, ui.Box { gap: 12.0, style: look }, body)
+}
+
+/// A label on the left with its control on the right.
+fn labelled_row(mut v: ui.View<Msg>, key: str, label: str, control: |mut ui.View<Msg>| -> ()) {
+    v.row(key, ui.Box { align: .Center, gap: ROW_GAP }) { mut v =>
+        v.text("label", label, body_text(mut v))
+        v.space()
+        control(mut v)
+    }
+}
+
+fn sync_warning(mut v: ui.View<Msg>) {
+    card(mut v, "sync_warning", CARD_PAD) { mut v =>
+        v.text("title", "Settings Sync Unavailable", ink_text(mut v, 15.0, ui.FACE_SEMIBOLD, ui.Color.from_rgb(WARNING_INK, 1.0)))
+        v.text(
+            "advice",
+            "Your settings won't sync with the Safari extension. Try removing and re-enabling the extension in Settings → Apps → SpeedReader.",
+            quiet_text(mut v),
+        )
+    }
+}
+
+/// A slider between a minus and a plus button, with its limits at each end.
+struct SliderRow {
+    label: str
+    value: i64
+    min: i64
+    max: i64
+    step: i64
+    width: f32
+}
+
+fn slider_row(mut v: ui.View<Msg>, key: str, spec: SliderRow, on_step: |bool| -> Msg, on_slide: |i64| -> Msg) {
+    let slider_width = spec.width - 2.0 * (STEP_BUTTON + LIMIT_WIDTH) - 4.0 * ROW_GAP
+    v.row(key, ui.Box { align: .Center, gap: ROW_GAP }) { mut v =>
+        ui.kit.icon_button(mut v, "lower", "${spec.label}, lower", "minus", .Lg, .Secondary, THEME, on_step(false))
+        limit_label(mut v, "min", spec.min)
+        let range = ui.kit.SliderSpec {
+            min: spec.min.to_f32(), max: spec.max.to_f32(), step: spec.step.to_f32(), width: slider_width
+        }
+        ui.kit.slider(mut v, "slider", spec.label, spec.value.to_f32(), range, THEME) { to => on_slide(std.f32.round(to).to_i64()) }
+        limit_label(mut v, "max", spec.max)
+        ui.kit.icon_button(mut v, "higher", "${spec.label}, higher", "plus", .Lg, .Secondary, THEME, on_step(true))
+    }
+}
+
+fn limit_label(mut v: ui.View<Msg>, key: str, limit: i64) {
+    let look = v.style(ui.Style {
+        font: ui.Font.aligned(13.0, ui.FACE_REGULAR, .Center), color: .Some(ui.Theme.dark().muted)
+    })
+    v.text_box(key, "${limit}", .Fixed { pt: LIMIT_WIDTH }, .Hug, look)
+}
+
+// --- Reading speed ---
+
+fn speed_card(mut v: ui.View<Msg>, settings: Settings, row_width: f32) {
+    // The library's switch brings its own side padding, so here each row adds the card's.
+    card(mut v, "speed", 0.0) { mut v =>
+        padded(mut v, "wpm_group") { mut v =>
+            v.text("wpm", "${settings.wpm} WPM", ink_text(mut v, 17.0, ui.FACE_SEMIBOLD, ui.Theme.dark().text))
+            let speed = SliderRow {
+                label: "Words per minute", value: settings.wpm, min: WPM_MIN, max: WPM_MAX, step: WPM_STEP, width: row_width
+            }
+            slider_row(mut v, "wpm_row", speed, |up| Msg.StepWpm { up }, |to| Msg.Set { change: .Wpm { to } })
+        }
+        let pause = settings.punctuation_pause
+        ui.kit.switch(mut v, "pause", "Pause on punctuation", pause, .Set { change: .PunctuationPause { to: !pause } }, THEME)
+        padded(mut v, "chunk_group") { mut v =>
+            labelled_row(mut v, "chunk", "Words per flash") { mut v => chunk_size_buttons(mut v, settings.chunk_size) }
+        }
+    }
+}
+
+fn padded(mut v: ui.View<Msg>, key: str, body: |mut ui.View<Msg>| -> ()) {
+    let sides = v.style(ui.Style { pad: ui.Insets.xy(CARD_PAD, 0.0) })
+    v.col(key, ui.Box { gap: 12.0, style: sides }, body)
+}
+
+fn chunk_size_buttons(mut v: ui.View<Msg>, chunk_size: i64) {
+    let choice = (chunk_size - CHUNK_SIZE_MIN).to_u64()
+    ui.kit.segments(mut v, "chunk_size", ["1", "2", "3"], choice, SEGMENTS_WIDTH, THEME) { index =>
+        Msg.Set { change: .ChunkSize { to: index.to_i64() + CHUNK_SIZE_MIN } }
+    }
+}
+
+// --- Appearance ---
+
+fn appearance_card(mut v: ui.View<Msg>, app: AppState, row_width: f32) {
+    let settings = app.settings
+    card(mut v, "look", CARD_PAD) { mut v =>
+        preview(mut v, settings, app.missing_fonts, row_width)
+        picker(mut v, .Font, "Font", choices(FONTS.len(), index_of(FONTS, settings.font), |i| FONTS[i].label()), app.open_menu) { i =>
+            Change.Font { to: FONTS[i] }
+        }
+        picker(mut v, .Paper, "Paper", choices(PAPERS.len(), index_of(PAPERS, settings.paper), |i| PAPERS[i].label()), app.open_menu) { i =>
+            Change.Paper { to: PAPERS[i] }
+        }
+        picker(mut v, .Alignment, "Word Alignment", choices(ALIGNMENTS.len(), index_of(ALIGNMENTS, settings.alignment), |i| ALIGNMENTS[i].label()), app.open_menu) { i =>
+            Change.Alignment { to: ALIGNMENTS[i] }
+        }
+        v.text("size", "Font Size: ${settings.font_size}px", body_text(mut v))
+        let size = SliderRow {
+            label: "Font size", value: settings.font_size
+            min: FONT_SIZE_MIN, max: FONT_SIZE_MAX, step: FONT_SIZE_STEP, width: row_width
+        }
+        slider_row(mut v, "size_row", size, |up| Msg.StepFontSize { up }, |to| Msg.Set { change: .FontSize { to } })
+    }
+}
+
+fn index_of<T: std.Eq>(options: [T], chosen: T) -> u64 {
+    for i in 0..options.len() { if options[i] == chosen { return i } }
+    0
+}
+
+/// What a menu offers.
+struct Choices {
+    labels: Vec<str>
+    chosen: u64
+}
+
+fn choices(count: u64, chosen: u64, label: |u64| -> str) -> Choices {
+    let labels: Vec<str> = []
+    for i in 0..count { labels.push(label(i)) }
+    Choices { labels, chosen }
+}
+
+/// A menu button that VoiceOver reads as its name and current choice. The library's `select` reads
+/// only the choice, so this draws the choice over an unlabelled button.
+fn picker(mut v: ui.View<Msg>, menu: Menu, label: str, options: Choices, open_menu: Option<Menu>, change: |u64| -> Change) {
+    let open = open_menu == .Some(menu)
+    v.col(label, ui.Box { gap: 4.0 }) { mut v =>
+        labelled_row(mut v, "row", label) { mut v => picker_button(mut v, menu, label, options.labels[options.chosen], open) }
+        if open { picker_menu(mut v, options, change) }
+    }
+}
+
+fn picker_button(mut v: ui.View<Msg>, menu: Menu, label: str, choice: str, open: bool) {
+    let colors = ui.Theme.dark()
+    v.stack("picker", ui.Box.fixed(PICKER_WIDTH, 36.0)) { mut v =>
+        let look = v.style(ui.Style {
+            font: ui.Font.sized(0.0, 0u8), pad: ui.Insets.zero(), radius: 6.0, bg: .Some(colors.bg)
+            border_w: 1.0, border: .Some(colors.subtle), focus_for: v.scope_id().child("open")
+        })
+        v.button_box("open", label, .Fill, .Fill, look, .ToggleMenu { menu })
+        v.describe(if open { ui.EXPANDED } else { 0u8 }, choice)
+        let inset = v.style(ui.Style { pad: ui.Insets.xy(10.0, 0.0) })
+        v.row("face", ui.Box { h: .Fill, align: .Center, style: inset }) { mut v =>
+            v.decorative()
+            v.text("choice", choice, ink_text(mut v, 13.0, ui.FACE_REGULAR, colors.text))
+            v.space()
+            v.system_symbol("arrow", if open { "chevron.up" } else { "chevron.down" }, 14.0, 11.0, 1u8, .Color { color: colors.muted })
+        }
+    }
+}
+
+fn picker_menu(mut v: ui.View<Msg>, options: Choices, change: |u64| -> Change) {
+    let colors = ui.Theme.dark()
+    v.key(.Escape, ui.Mods {}, .CloseMenu)
+    let look = v.style(ui.Style {
+        pad: ui.Insets.all(4.0), radius: 6.0, bg: .Some(colors.bg), border_w: 1.0, border: .Some(colors.subtle)
+    })
+    v.col("menu", ui.Box { gap: 2.0, style: look }) { mut v =>
+        for i in 0..options.labels.len() {
+            let is_chosen = i == options.chosen
+            let item = v.style(ui.Style {
+                font: ui.Font.sized(13.0, if is_chosen { ui.FACE_MEDIUM } else { ui.FACE_REGULAR })
+                pad: ui.Insets.xy(8.0, 6.0), radius: 4.0, color: .Some(colors.text)
+                bg: .Some(if is_chosen { colors.border } else { ui.Color.clear() })
+            })
+            v.button_box(options.labels[i], options.labels[i], .Fill, .Fixed { pt: 30.0 }, item, .Set { change: change(i) })
+            v.describe(if is_chosen { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+        }
+    }
+}
+
+// --- Preview ---
+
+/// Must match the paper colors in overlay.css.
+fn Paper.colors(paper: Paper) -> (ui.Color, ui.Color) {
+    match paper {
+        .White => (gray(1.0), gray(0.2))
+        .Cream => (ui.Color.srgb(253u8, 246u8, 227u8, 1.0), ui.Color.srgb(92u8, 74u8, 42u8, 1.0))
+        .Slate => (gray(0.165), gray(0.867))
+        .Black => (gray(0.0), gray(0.878))
+    }
+}
+
+fn gray(level: f32) -> ui.Color {
+    let byte = std.f32.round(level * 255.0).to_u8()
+    ui.Color.srgb(byte, byte, byte, 1.0)
+}
+
+/// Where `main` loads each font.
+pub fn ReaderFont.face(font: ReaderFont) -> u8 {
+    match font {
+        .System => ui.FACE_REGULAR
+        .OpenDyslexic => ui.FACE_USER
+        .NewYork => ui.FACE_USER + 1u8
+        .Georgia => ui.FACE_USER + 2u8
+        .Menlo => ui.FACE_USER + 3u8
+    }
+}
+
+/// The size that fits `width` into `available`, down to 0.3 of `size`, like the Swift preview.
+fn fitted_size(size: f32, width: f32, available: f32) -> f32 {
+    if width <= available { return size }
+    size * std.num.max(available / width, MIN_PREVIEW_SCALE)
+}
+
+/// The sample split into the text before the focus letter, the letter, and the text after it.
+fn sample_text(words: i64) -> (str, str, str) {
+    match words {
+        1 => ("kn", "o", "wledge")
+        2 => ("the quick", "", "")
+        _ => ("the quick brown", "", "")
+    }
+}
+
+/// A picture of the reader for sighted users, so VoiceOver skips it.
+fn preview(mut v: ui.View<Msg>, settings: Settings, missing_fonts: Vec<ReaderFont>, row_width: f32) {
+    let (background, ink) = settings.paper.colors()
+    let missing = missing_fonts.contains(settings.font)
+    let face = if missing { ui.FACE_REGULAR } else { settings.font.face() }
+    let (before, focus, after) = sample_text(settings.chunk_size)
+    let full_size = settings.font_size.to_f32()
+    let width = v.measure_text("${before}${focus}${after}", ui.Font.sized(full_size, face))
+    let size = fitted_size(full_size, width, row_width)
+    let paper = v.style(ui.Style { pad: ui.Insets.xy(0.0, 24.0), radius: 12.0, bg: .Some(background), clip_children: true })
+    v.col("preview", ui.Box { style: paper, align: .Center }) { mut v =>
+        v.decorative()
+        v.row("words", ui.Box { justify: .Center }) { mut v =>
+            v.text("before", before, ink_text(mut v, size, face, ink))
+            if focus != "" {
+                v.text("focus", focus, ink_text(mut v, size, face, ui.Color.from_rgb(FOCUS_LETTER_INK, 1.0)))
+                v.text("after", after, ink_text(mut v, size, face, ink))
+            }
+        }
+    }
+    if missing { v.text("missing_font", "Preview unavailable for ${settings.font.label()}", quiet_text(mut v)) }
+}

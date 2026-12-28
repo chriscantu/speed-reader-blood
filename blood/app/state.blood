@@ -1,0 +1,68 @@
+/// What the window shows, and what each control does to it.
+namespace speedreader
+
+const WPM_STEP: i64 = 25
+const FONT_SIZE_STEP: i64 = 2
+
+@derive(Copy, Eq, Show) pub enum Menu { Font, Paper, Alignment }
+
+pub struct AppState {
+    pub settings: Settings
+    pub onboarding: Onboarding
+    /// False when the store shared with the Safari extension can't be opened.
+    pub sync_available: bool = true
+    pub open_menu: Option<Menu> = .None
+    /// Fonts that macOS couldn't load, so the preview can't show them.
+    pub missing_fonts: Vec<ReaderFont> = []
+}
+
+@derive(Copy, Eq, Show)
+pub enum Msg {
+    Set { change: Change }
+    StepWpm { up: bool }
+    StepFontSize { up: bool }
+    ToggleMenu { menu: Menu }
+    CloseMenu
+    ScrollPage { down: bool }
+    Replay
+}
+
+/// Work that reaches outside the window. `main` carries it out.
+@derive(Copy, Eq, Show)
+pub enum Effect {
+    Save { change: Change }
+    ScrollPage { down: bool }
+    Replay
+}
+
+/// Updates the state for one message and returns the work that's left to do.
+pub fn apply(mut app: AppState, msg: Msg) -> Vec<Effect> {
+    match msg {
+        .Set { change } => {
+            app.open_menu = .None
+            change_setting(mut app, change)
+        }
+        .StepWpm { up } => change_setting(mut app, .Wpm { to: stepped(app.settings.wpm, WPM_STEP, up) })
+        .StepFontSize { up } => change_setting(mut app, .FontSize { to: stepped(app.settings.font_size, FONT_SIZE_STEP, up) })
+        .ToggleMenu { menu } => {
+            app.open_menu = if app.open_menu == .Some(menu) { .None } else { .Some(menu) }
+            []
+        }
+        .CloseMenu => {
+            app.open_menu = .None
+            []
+        }
+        .ScrollPage { down } => [Effect.ScrollPage { down }]
+        .Replay => [Effect.Replay]
+    }
+}
+
+priv fn stepped(value: i64, step: i64, up: bool) -> i64 { if up { value + step } else { value - step } }
+
+/// Saves nothing when the value stays the same, such as a button pressed at its limit.
+priv fn change_setting(mut app: AppState, change: Change) -> Vec<Effect> {
+    let before = app.settings
+    let saved = set_setting(mut app.settings, change)
+    if app.settings == before { return [] }
+    [Effect.Save { change: saved }]
+}

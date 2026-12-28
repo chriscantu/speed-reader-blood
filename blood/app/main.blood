@@ -1,12 +1,117 @@
+/// Opens the window, draws its screens and carries out the work they ask for.
 namespace speedreader
 
-const WINDOW_WIDTH: f32 = 520.0
-const WINDOW_HEIGHT: f32 = 900.0
+const WINDOW_SIZE: ui.app.Size = ui.app.Size { w: 520.0, h: 900.0 }
+/// The Swift app's minimum.
+const WINDOW_MIN_SIZE: ui.app.Size = ui.app.Size { w: 400.0, h: 500.0 }
+/// The settings that the app and the Safari extension share.
+const SHARED_SUITE: std.ffi.CStr = c"4AKSB2RDBU.com.chriscantu.SpeedReaderBlood"
+const COULD_NOT_OPEN: u8 = 2
+
+bundle App = { ui.WindowHost, MacSettings }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost } {
-        ui.app.run("SpeedReader", WINDOW_WIDTH, WINDOW_HEIGHT, 0u64, |_s, mut v: ui.View<u64>| {
-            v.text("title", "SpeedReader", ui.StyleId.none())
-        }, |mut _s, move _msg, mut _cmds| {})
+    provide { App } {
+        let exit_code: u8 = 0
+        let shared = with_store(SHARED_SUITE) { store => exit_code = run_window(store, true) }
+        if !shared { exit_code = run_window(Cocoa.standard(Cocoa.defaults_class()), false) }
+        exit_code
+    }
+}
+
+fn load_state(store: Store, sync_available: bool) -> AppState needs { Cocoa, objc.AutoreleasePool } {
+    objc.with_autorelease_pool() {
+        AppState { settings: load_settings(store), onboarding: load_onboarding(store), sync_available }
+    }
+}
+
+/// Saves what `effect` asks for. Returns the scrolling it asks for, which needs the window.
+fn carry_out(mut app: AppState, store: Store, effect: Effect) -> Option<bool> needs { Cocoa, objc.AutoreleasePool } {
+    match effect {
+        .Save { change } => {
+            save_setting(store, change)
+            .None
+        }
+        .Replay => {
+            replay_walkthrough(mut app.onboarding, store)
+            .None
+        }
+        .ScrollPage { down } => .Some(down)
+    }
+}
+
+/// Follows the loop in the library's `ui.app.run`, which can't load fonts or scroll.
+fn run_window(store: Store, sync_available: bool) -> u8 needs { App } {
+    let app = load_state(store, sync_available)
+    let runner = ui.app.Runner.open<ui.app.Main, Msg>()
+    defer runner.close()
+    let window = ui.app.WindowSpec { kind: .Standard { initial_size: WINDOW_SIZE, min: .Some(WINDOW_MIN_SIZE) } }
+    let opened = false
+    let clean = true
+    defer { if !clean { runner.abort_turn() } }
+
+    while !runner.should_exit() {
+        clean = false
+        runner.sh.clear()
+        runner.sh.window_with(ui.app.MAIN, "SpeedReader", window)
+        runner.reconcile_windows()
+        if !opened && !runner.is_open(ui.app.MAIN) {
+            clean = true
+            return COULD_NOT_OPEN
+        }
+        if !opened {
+            with_slot(mut runner) { mut slot =>
+                app.missing_fonts = objc.with_autorelease_pool() { load_fonts(mut slot.sh) }
+            }
+            opened = true
+        }
+        let scroll: Option<bool> = .None
+        let pump = runner.begin_pre_shell()
+        loop {
+            match move pump {
+                .Done => {
+                    if runner.is_post_route() { break }
+                    if runner.check_quit_after_step() {
+                        clean = true
+                        return 0
+                    }
+                    let quitting = runner.maybe_queue_quit()
+                    if !(quitting is .Done) {
+                        pump = move quitting
+                        continue
+                    }
+                    runner.reconcile_wakes()
+                    runner.begin_post_route()
+                    pump = runner.poll_and_begin_route()
+                }
+                .Draw { slot: _ } => {
+                    with_slot(mut runner) { mut slot => draw_settings(app, mut slot.session.scene.draft) }
+                    pump = runner.after_draw()
+                }
+                .On { slot, msg } => {
+                    let commands = runner.begin_on_any(slot)
+                    for effect in apply(mut app, msg) {
+                        let asked = objc.with_autorelease_pool() { carry_out(mut app, store, effect) }
+                        if asked is .Some(_) { scroll = asked }
+                    }
+                    pump = runner.end_on_any(slot, move commands)
+                }
+                .ShellChange { .. } => pump = .Done
+            }
+        }
+        if scroll is .Some(down) {
+            with_slot(mut runner) { mut slot => scroll_page(mut slot.session.scene, mut app, down) }
+            runner.wake_now()
+        }
+        clean = true
+    }
+    0
+}
+
+/// The app has one window, so its slot is always the first.
+fn with_slot(mut runner: ui.app.Runner<ui.app.Main, Msg>, f: |mut ui.app.WindowSlot<ui.app.Main, Msg>| -> () from { f }) {
+    if runner.take_slot(0) is .Some(slot) {
+        defer runner.restore_slot(0, move slot)
+        f(mut slot)
     }
 }

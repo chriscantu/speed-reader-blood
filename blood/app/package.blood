@@ -9,7 +9,7 @@ Package {
     ]
     ffi: Ffi {
         symbols: [
-            "NSUserDefaults", "NSString", "NSNumber", "alloc", "release", "initWithSuiteName:", "standardUserDefaults",
+            "NSUserDefaults", "NSString", "NSNumber", "NSBundle", "mainBundle", "pathForResource:ofType:", "alloc", "release", "initWithSuiteName:", "standardUserDefaults",
             "removePersistentDomainForName:", "stringWithUTF8String:", "getCString:maxLength:encoding:",
             "isKindOfClass:", "doubleValue", "objectForKey:", "stringForKey:", "setInteger:forKey:",
             "setDouble:forKey:", "setBool:forKey:", "setObject:forKey:", "removeObjectForKey:",

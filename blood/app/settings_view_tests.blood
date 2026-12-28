@@ -1,0 +1,220 @@
+/// Tests that draw the settings screen in Blood's test window.
+namespace speedreader
+
+const TEST_NODES: u64 = 512
+
+fn update_state(mut app: AppState, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    let _ = apply(mut app, msg)
+    cmds
+}
+
+fn open_window(app: AppState, width: f32, height: f32) -> ui.Scene<Msg> {
+    let window = ui.Scene.open<Msg>(TEST_NODES, width, height)
+    redraw(mut window, app)
+    window
+}
+
+fn redraw(mut window: ui.Scene<Msg>, app: AppState) {
+    let shell = ui.Window.headless(.Dark)
+    let _ = window.step_with(app, mut shell, ui.OutlineText {}, draw_settings)
+}
+
+/// Everything VoiceOver would read, as label and value pairs.
+fn spoken(window: ui.Scene<Msg>) -> Vec<(str, str)> {
+    let nodes: Vec<ui.engine.A11yNode> = []
+    let removed: Vec<u64> = []
+    let bytes: Vec<u8> = []
+    let _ = window.a11y.pack_full(mut nodes, mut removed, mut bytes)
+    let out: Vec<(str, str)> = []
+    for node in nodes {
+        out.push((spoken_part(bytes, node.label_at, node.label_len), spoken_part(bytes, node.value_at, node.value_len)))
+    }
+    out
+}
+
+fn spoken_part(bytes: Vec<u8>, at: u32, len: u32) -> str {
+    std.text.from_utf8_lossy(bytes.view_of()[at.to_u64()..at.to_u64() + len.to_u64()])
+}
+
+fn says(window: ui.Scene<Msg>, label: str) -> bool {
+    for part in spoken(window) { if part.0 == label { return true } }
+    false
+}
+
+fn says_value(window: ui.Scene<Msg>, label: str, value: str) -> bool {
+    for part in spoken(window) { if part.0 == label && part.1 == value { return true } }
+    false
+}
+
+/// Whether the screen draws `text`, including parts VoiceOver skips.
+fn draws(window: ui.Scene<Msg>, text: str) -> bool {
+    std.text.from_utf8_lossy(window.slab.v.decl.bytes.view_of()).contains(text)
+}
+
+fn id_of(window: ui.Scene<Msg>, label: str) -> ui.Id {
+    for id in window.slab.v.decl.id {
+        let words = window.a11y.speak(id)
+        if words.starts_with("${label}, button") || words.starts_with("${label}, switch") { return id }
+    }
+    ui.NO_KEY
+}
+
+const CONTROLS: [str; 11] = [
+    "Words per minute", "Words per minute, lower", "Words per minute, higher",
+    "Font size", "Font size, lower", "Font size, higher",
+    "Pause on punctuation", "Font", "Paper", "Word Alignment", "How to Use in Safari",
+]
+
+test "every control has a spoken label" {
+    let window = open_window(ready_app(), 520.0, 900.0)
+    for label in CONTROLS { assert says(window, label) }
+    assert says(window, "Words per flash")
+    for count in ["1", "2", "3"] { assert says(window, count) }
+}
+
+test "each menu says its current choice" {
+    let window = open_window(ready_app(), 520.0, 900.0)
+    assert says_value(window, "Font", "System (San Francisco)")
+    assert says_value(window, "Paper", "Cream")
+    assert says_value(window, "Word Alignment", "Focus Lock (ORP)")
+}
+
+test "the sync warning shows only when settings can't be shared" {
+    let app = ready_app()
+    assert !says(open_window(app, 520.0, 900.0), "Settings Sync Unavailable")
+    app.sync_available = false
+    assert says(open_window(app, 520.0, 900.0), "Settings Sync Unavailable")
+}
+
+test "the preview shows as many words as each flash" {
+    let app = ready_app()
+    let one = open_window(app, 520.0, 900.0)
+    assert draws(one, "kn") && draws(one, "wledge")
+    app.settings.chunk_size = 2
+    let two = open_window(app, 520.0, 900.0)
+    assert draws(two, "the quick") && !draws(two, "the quick brown")
+    app.settings.chunk_size = 3
+    assert draws(open_window(app, 520.0, 900.0), "the quick brown")
+}
+
+test "the preview shrinks long text, but never below 0.3 of its size" {
+    assert fitted_size(42.0, 200.0, 400.0) == 42.0
+    assert fitted_size(96.0, 800.0, 400.0) == 48.0
+    assert (fitted_size(96.0, 8000.0, 400.0) - 28.8).abs() < 0.001
+}
+
+test "the preview says so when its font couldn't load" {
+    let app = ready_app()
+    app.settings.font = .Georgia
+    assert !draws(open_window(app, 520.0, 900.0), "Preview unavailable")
+    app.missing_fonts.push(ReaderFont.Georgia)
+    assert draws(open_window(app, 520.0, 900.0), "Preview unavailable for Georgia (Serif)")
+}
+
+test "Tab reaches every control" {
+    let app = ready_app()
+    let window = open_window(app, 520.0, 900.0)
+    let reached: Vec<ui.Id> = []
+    for _ in 0..20u64 {
+        window.input_with(mut app, .Key { key: .Tab }, draw_settings, update_state)
+        redraw(mut window, app)
+        reached.push(window.eph.focus)
+    }
+    for label in CONTROLS {
+        let id = id_of(window, label)
+        let found = false
+        for r in reached { if r == id { found = true } }
+        assert found
+    }
+}
+
+fn press(mut window: ui.Scene<Msg>, mut app: AppState, label: str, key: ui.KeyIn) {
+    window.input_with(mut app, .Focus { id: id_of(window, label) }, draw_settings, update_state)
+    window.input_with(mut app, .Key { key }, draw_settings, update_state)
+    redraw(mut window, app)
+}
+
+test "Space and Return work the controls" {
+    let app = ready_app()
+    let window = open_window(app, 520.0, 900.0)
+    press(mut window, mut app, "Words per minute, higher", .Space)
+    assert app.settings.wpm == 275
+    press(mut window, mut app, "Words per minute, lower", .Enter)
+    assert app.settings.wpm == 250
+    press(mut window, mut app, "Pause on punctuation", .Space)
+    assert !app.settings.punctuation_pause
+    press(mut window, mut app, "3", .Space)
+    assert app.settings.chunk_size == 3
+    press(mut window, mut app, "Paper", .Space)
+    press(mut window, mut app, "Black", .Enter)
+    assert app.settings.paper == .Black && app.open_menu is .None
+}
+
+test "arrow keys move the sliders one step" {
+    let app = ready_app()
+    let window = open_window(app, 520.0, 900.0)
+    press(mut window, mut app, "Words per minute", .Right)
+    assert app.settings.wpm == 275
+    press(mut window, mut app, "Font size", .Left)
+    assert app.settings.font_size == 40
+}
+
+test "Escape closes an open menu" {
+    let app = ready_app()
+    let window = open_window(app, 520.0, 900.0)
+    press(mut window, mut app, "Font", .Space)
+    assert app.open_menu == .Some(.Font)
+    press(mut window, mut app, "Font", .Escape)
+    assert app.open_menu is .None
+}
+
+fn problems(app: AppState, width: f32, height: f32) -> str {
+    let window = open_window(app, width, height)
+    let found = ui.lint_layout(window, ui.LayoutLintConfig {})
+    ui.lint_contrast(window, ui.ContrastConfig {}, mut found)
+    let details = ""
+    for problem in found {
+        // A page that scrolls to the window's edges is cut off there, which this check reads as a spill.
+        if problem.detail.contains("spills outside viewport") { continue }
+        // The library hides an icon button's label by giving it no size, then its own check reads that as bad padding.
+        if problem.rule == .PillPadAsymmetry && problem.rect.w == 0.0 { continue }
+        details.push("${problem.detail} at ${problem.rect.x},${problem.rect.y} ${problem.rect.w}x${problem.rect.h} ${problem.measured}/${problem.limit}\n")
+    }
+    details
+}
+
+test "Blood's layout and contrast checks find nothing at either window size" {
+    let app = ready_app()
+    assert problems(app, 520.0, 900.0) == ""
+    assert problems(app, 400.0, 500.0) == ""
+    app.settings.font_size = 96
+    app.sync_available = false
+    assert problems(app, 400.0, 500.0) == ""
+}
+
+fn tab_to(mut window: ui.Scene<Msg>, mut app: AppState, id: ui.Id) -> bool {
+    for _ in 0..20u64 {
+        window.input_with(mut app, .Key { key: .Tab }, draw_settings, update_state)
+        redraw(mut window, app)
+        if window.eph.focus == id { return true }
+    }
+    false
+}
+
+test "Page Down asks to scroll the page" {
+    let app = ready_app()
+    let effects = apply(mut app, .ScrollPage { down: true })
+    assert effects.len() == 1 && effects[0] == .ScrollPage { down: true }
+}
+
+test "in a short window, scrolling lets Tab reach the last control and the first one again" {
+    let app = ready_app()
+    let window = open_window(app, 400.0, 500.0)
+    let last = id_of(window, "How to Use in Safari")
+    let first = id_of(window, "Words per minute, lower")
+    assert !tab_to(mut window, mut app, last)
+    for _ in 0..4u64 { scroll_page(mut window, mut app, true); redraw(mut window, app) }
+    assert tab_to(mut window, mut app, last)
+    for _ in 0..4u64 { scroll_page(mut window, mut app, false); redraw(mut window, app) }
+    assert tab_to(mut window, mut app, first)
+}

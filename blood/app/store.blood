@@ -15,6 +15,7 @@ const THEME_KEY: std.ffi.CStr = c"sr_theme"
 const UTF8: u64 = 4
 
 @derive(Copy) pub struct NsNumber {}
+@derive(Copy) pub struct NsBundle {}
 
 /// An allocated object that its `init` method has yet to take over. It has no owner to release it.
 @derive(Copy) @repr(transparent) pub struct Allocated { priv raw: u64 }
@@ -26,6 +27,9 @@ pub extern service Cocoa {
     @objc_class("NSUserDefaults") fn defaults_class() -> objc.ObjcClass
     @objc_class("NSString") fn string_class() -> objc.ObjcClass
     @objc_class("NSNumber") fn number_class() -> objc.ObjcClass
+    @objc_class("NSBundle") fn bundle_class() -> objc.ObjcClass
+    @objc("mainBundle") fn main_bundle(class: objc.ObjcClass) -> objc.Id<NsBundle>
+    @objc("pathForResource:ofType:") fn resource_path(b: objc.Id<NsBundle>, name: objc.Id<objc.NsString>, kind: objc.Id<objc.NsString>) -> Option<objc.Id<objc.NsString>>
     @objc("alloc") fn alloc(class: objc.ObjcClass) -> Allocated
     @objc("initWithSuiteName:") fn init_suite(d: Allocated, name: objc.Id<objc.NsString>) -> Option<Store>
     @objc("release") fn close(d: Store)
@@ -50,7 +54,7 @@ pub bundle MacSettings = {
     Cocoa, objc.Runtime, objc.DarwinAutoreleasePool
 }
 
-priv fn with_string<R: ?Discard>(text: std.ffi.CStr, f: |objc.Id<objc.NsString>| -> R from { f }) -> R needs { Cocoa, objc.AutoreleasePool } {
+fn with_string<R: ?Discard>(text: std.ffi.CStr, f: |objc.Id<objc.NsString>| -> R from { f }) -> R needs { Cocoa, objc.AutoreleasePool } {
     let string = Cocoa.string(Cocoa.string_class(), text)
     defer objc.end_autoreleased(move string)
     f(string)
@@ -100,6 +104,14 @@ pub fn Store.flag(store: Store, key: std.ffi.CStr) -> Option<bool> needs { Cocoa
     match store.whole_number(key) { .Some(1) => .Some(true), .Some(0) => .Some(false), _ => .None }
 }
 
+/// `None` if the text doesn't fit in `bytes`.
+fn copied_text(value: objc.Id<objc.NsString>, mut bytes: [u8]) -> Option<str> needs { Cocoa } {
+    if !Cocoa.copy_text(value, mut bytes, UTF8) { return .None }
+    let length: u64 = 0
+    while length < bytes.len() && bytes[length] != 0 { length += 1 }
+    try { .Some(std.text.from_utf8_slice(bytes[0..length])?) } catch { std.Malformed { .. } => .None }
+}
+
 /// `None` if nothing is saved, or the text is longer than any name the app saves.
 pub fn Store.text(store: Store, key: std.ffi.CStr) -> Option<str> needs { Cocoa, objc.AutoreleasePool } {
     with_string(key) { k =>
@@ -108,10 +120,7 @@ pub fn Store.text(store: Store, key: std.ffi.CStr) -> Option<str> needs { Cocoa,
                 defer objc.end_autoreleased(move value)
                 // Every name the app saves is far shorter.
                 let bytes: [u8; 64] = [0; 64]
-                if !Cocoa.copy_text(value, mut bytes, UTF8) { return .None }
-                let length: u64 = 0
-                while length < bytes.len() && bytes[length] != 0 { length += 1 }
-                try { .Some(std.text.from_utf8_slice(bytes[0..length])?) } catch { std.Malformed { .. } => .None }
+                copied_text(value, mut bytes)
             }
             .None => .None
         }

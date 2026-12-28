@@ -1,0 +1,78 @@
+/// Tests for what each control does to the window's state, and what gets saved.
+namespace speedreader
+
+fn ready_app() -> AppState {
+    AppState { settings: Settings.defaults(), onboarding: Onboarding { phase: .Completed } }
+}
+
+fn saves(effects: Vec<Effect>, change: Change) -> bool {
+    effects.len() == 1 && effects[0] == .Save { change }
+}
+
+test "speed plus goes from 250 to 275 and saves once" {
+    let app = ready_app()
+    let effects = apply(mut app, .StepWpm { up: true })
+    assert app.settings.wpm == 275
+    assert saves(effects, .Wpm { to: 275 })
+}
+
+test "speed buttons stop at both limits and save nothing there" {
+    let app = ready_app()
+    app.settings.wpm = 600
+    assert apply(mut app, .StepWpm { up: true }).len() == 0 && app.settings.wpm == 600
+    app.settings.wpm = 100
+    assert apply(mut app, .StepWpm { up: false }).len() == 0 && app.settings.wpm == 100
+}
+
+test "text size buttons move by 2 between 24 and 96" {
+    let app = ready_app()
+    assert saves(apply(mut app, .StepFontSize { up: true }), .FontSize { to: 44 })
+    assert saves(apply(mut app, .StepFontSize { up: false }), .FontSize { to: 42 })
+    app.settings.font_size = 96
+    assert apply(mut app, .StepFontSize { up: true }).len() == 0 && app.settings.font_size == 96
+    app.settings.font_size = 24
+    assert apply(mut app, .StepFontSize { up: false }).len() == 0 && app.settings.font_size == 24
+}
+
+test "after a quick drag, the last value shown is the last value saved" {
+    let app = ready_app()
+    let last: Vec<Effect> = []
+    for wpm in [300i64, 425, 550] { last = apply(mut app, .Set { change: .Wpm { to: wpm } }) }
+    assert app.settings.wpm == 550
+    assert saves(last, .Wpm { to: 550 })
+}
+
+test "a menu opens, and closes when it's pressed again" {
+    let app = ready_app()
+    assert apply(mut app, .ToggleMenu { menu: .Font }).len() == 0
+    assert app.open_menu == .Some(.Font)
+    let _ = apply(mut app, .ToggleMenu { menu: .Font })
+    assert app.open_menu is .None
+}
+
+test "opening a menu closes the one that was open" {
+    let app = ready_app()
+    let _ = apply(mut app, .ToggleMenu { menu: .Font })
+    let _ = apply(mut app, .ToggleMenu { menu: .Paper })
+    assert app.open_menu == .Some(.Paper)
+}
+
+test "choosing a menu item saves it and closes the menu" {
+    let app = ready_app()
+    let _ = apply(mut app, .ToggleMenu { menu: .Paper })
+    assert saves(apply(mut app, .Set { change: .Paper { to: .Black } }), .Paper { to: .Black })
+    assert app.settings.paper == .Black && app.open_menu is .None
+}
+
+test "choosing the item that's already chosen closes the menu and saves nothing" {
+    let app = ready_app()
+    let _ = apply(mut app, .ToggleMenu { menu: .Paper })
+    assert apply(mut app, .Set { change: .Paper { to: .Cream } }).len() == 0
+    assert app.open_menu is .None
+}
+
+test "How to Use in Safari asks to replay the walkthrough" {
+    let app = ready_app()
+    let effects = apply(mut app, .Replay)
+    assert effects.len() == 1 && effects[0] == .Replay
+}

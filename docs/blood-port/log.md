@@ -129,15 +129,19 @@ The Swift tests can't run against Blood, so they were translated, which is weake
 |---|---|---|---|---|---|---|---|
 | Settings storage | 47 of 62 | 5 | 4 | 0 | 0 | B10, B11 | None |
 | Onboarding rules | 24 of 25 | 2 | 1, a function the tests couldn't see | 0 | 0 | None | None |
+| Settings screen | None. The Swift app has no unit tests for it | 22 | 4 | 6 | 0 so far; the user hasn't checked it yet | B12 to B14 | A5 |
 
 **Build times**, in seconds, median of 3. They include Blood's UI library, which the engine doesn't use.
 
 | Piece | Build, empty cache | Build, change |
 |---|---|---|
 | Settings storage | 4.25 | 1.00 |
+| Settings screen | 4.44 | 1.11 |
 
 **Do the tests notice mistakes?** Four rules in settings storage were broken on purpose: the top speed, a
-saved font name, deleting the old theme, and checking a number's type. Every break was caught.
+saved font name, deleting the old theme, and checking a number's type. Every break was caught. On the settings screen, five were: saving unchanged
+values, the text size step, the scroll direction, the smallest preview size, and what a menu tells
+VoiceOver. Every break was caught.
 
 ## Blood problems
 
@@ -154,6 +158,9 @@ saved font name, deleting the old theme, and checking a number's type. Every bre
 | B9 | Blood's offscreen picture demo exits with code 2 in the AI's sandbox. The cause isn't confirmed; the sandbox may block graphics. | The AI can't see the window, so the user takes the screenshots |
 | B10 | Putting Blood's memory arena in a group of services gave the error "unsupported construct: provide", with no hint about which service was wrong. | One extra round, and a guess |
 | B11 | A type that can be copied can't hold one of the Objective-C package's object handles, so the settings store uses a plain handle that the compiler can't check after it's closed. | One extra round |
+| B12 | In Blood's UI library, Tab reaches only the controls that are on screen, and no key scrolls the page. In a short window, a keyboard user can't reach the lower controls. | Added Page Up and Page Down, which scroll the page so Tab can reach the rest |
+| B13 | Blood's layout check reports problems in correct screens: the library's own icon buttons (the hidden label counts as bad padding), and any page that scrolls to the window's edge. | The tests skip those two reports |
+| B14 | `ui.app.run`, the simple way to open a window, can't load fonts. | The app has its own copy of the library's 50-line window loop |
 
 ## AI problems
 
@@ -163,6 +170,7 @@ saved font name, deleting the old theme, and checking a number's type. Every bre
 | A2 | The AI's test app kept the name "SpeedReader" in its menu bar, so it looked like the installed app and settings were probably changed in the wrong one. | Extra rounds of user checks before porting |
 | A3 | The AI's first check that the original tests really run against Blood would have passed even without the redirect. Found by running it without the redirect on purpose. | Fixed before any result relied on it |
 | A4 | The check before each Safari run could pass with two test apps on, so results from the original could have counted as Blood's. Found by the independent review. | Fixed before any result relied on it |
+| A5 | Several of the AI's screen tests were wrong at first: they matched "Words per minute, lower" when looking for "Words per minute", and assumed focusing a control scrolls to it. | Extra test rounds. The second led to finding B12 |
 
 ## Unclear
 
