@@ -24,9 +24,9 @@ The option replaces the saved setup step for that launch only. The Swift UI test
 | 1 | `testOnboardingSheetAppears` | First launch | The setup screen appears | Passed |
 | 2 | `testMacOSShowsOpenSafariSettingsButton` | First launch | "Open Safari Settings" is there | Passed. It opened Safari's extension settings |
 | 3 | `testMacOSShowsInstructionRows` | First launch | The first step says "Click Safari → Settings" | Passed |
-| 4 | `testPhase1DoneTransitionsToWalkthroughThenDismisses` | First launch | "Done — show me how to use it", then "Skip", leads to the settings | Not reported |
+| 4 | `testPhase1DoneTransitionsToWalkthroughThenDismisses` | First launch | "Done — show me how to use it", then "Skip", leads to the settings | Passed |
 | 5 | `testWalkthroughShowsAllFourSteps` | First launch | "Next" goes through all four steps, and "Got it" leads to the settings | Passed |
-| 6 | `testWalkthroughSkipButtonDismisses` | First launch | "Skip" on step 1 leads to the settings | Not reported |
+| 6 | `testWalkthroughSkipButtonDismisses` | First launch | "Skip" on step 1 leads to the settings | Passed |
 | 7 | `testWalkthroughBackButtonNavigatesBackward` | First launch | "Next" then "Back" returns to step 1 | Passed |
 | 8 | `testHowToUseButtonReplaysWalkthrough` | Setup finished | "How to Use in Safari" opens the walkthrough, and "Skip" returns | Passed |
 | 9 | `testOnboardingDoesNotAppearWhenAlreadyCompleted` | Setup finished | The app opens on the settings | Passed |
@@ -42,8 +42,8 @@ The 5 iOS tests are left out, because the port is for macOS only:
 
 | # | Check | Result |
 |---|---|---|
-| 10 | Change the speed and paper in the window. Reload a page in Safari and open the reader. It uses both | Passed for the font, words per flash and text size |
-| 11 | Change the text size in the reader. Quit the window and open it again. It shows the new size | Not reported on the finished window. The prototype passed |
+| 10 | Change the speed and paper in the window. Reload a page in Safari and open the reader. It uses both | Passed |
+| 11 | Change the text size in the reader. Quit the window and open it again. It shows the new size | Passed |
 
 ## VoiceOver
 
@@ -65,4 +65,4 @@ The user chose not to fix these in the Blood version, because the reader is made
 
 | # | Check | Result |
 |---|---|---|
-| 15 | In a short window, put the focus on the speed slider and press fn+↓. The page scrolls and the speed doesn't change | Not reported |
+| 15 | In a short window, put the focus on the speed slider and press fn+↓. The page scrolls and the speed doesn't change | Passed |
