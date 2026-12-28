@@ -41,7 +41,7 @@ export default [
     },
   },
   {
-    // Ignore vendored libraries
-    ignores: ['SpeedReader/SpeedReaderExtension/Resources/lib/**'],
+    // Ignore vendored libraries and build output
+    ignores: ['SpeedReader/SpeedReaderExtension/Resources/lib/**', 'build/**'],
   },
 ];
