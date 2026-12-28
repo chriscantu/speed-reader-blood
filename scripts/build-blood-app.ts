@@ -119,7 +119,10 @@ export function assembleApp(builtApp: string, sourceDir: string, variant: Varian
   const app = join(OUTPUT_DIR, `${displayName}.app`);
   rmSync(app, { recursive: true, force: true });
   cpSync(builtApp, app, { recursive: true, verbatimSymlinks: true });
-  run("plutil", ["-replace", "CFBundleDisplayName", "-string", displayName, join(app, "Contents/Info.plist")]);
+  // The menu bar uses CFBundleName. Without both, the copy looks like the installed app.
+  for (const key of ["CFBundleName", "CFBundleDisplayName"]) {
+    run("plutil", ["-replace", key, "-string", displayName, join(app, "Contents/Info.plist")]);
+  }
 
   const extension = join(app, "Contents/PlugIns/SpeedReaderExtension.appex");
   const resourcesDir = join(extension, "Contents/Resources");
