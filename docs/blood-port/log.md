@@ -31,7 +31,8 @@ in the AI's sandbox (B4).
 - **How AI does at designing in Blood.** The AI translated working JavaScript with a full set of tests.
 - **How Blood does on harder code.** The engine is 377 lines of arithmetic and lists, with no files,
   network, windows or concurrency. The app window will test more of the language.
-- **How it feels over long reading.** The Safari tests are short, and the user's reading check is still open.
+- **How it feels over long reading.** The Safari tests are short. The user also read a real article for a
+  few minutes without problems.
 - **Whether the results repeat.** This was one AI, one attempt, on one Mac.
 
 ## Prototypes (thrown away)
