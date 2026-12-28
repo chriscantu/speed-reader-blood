@@ -160,6 +160,8 @@ results are compared with that build, not with the installed app.
 - The Safari regression tests confirm the Blood marker and give the same results as the baseline.
 - The speed result is recorded.
 - Every module has a log row.
+- As the final step, the original tests are converted to Blood. The JavaScript originals stay as the
+  stronger evidence, and any test that can't convert is listed with the reason.
 
 **Stop point:** the user reviews the log and decides whether to go on.
 

@@ -1,0 +1,149 @@
+#!/usr/bin/env bun
+
+// Builds a renamed copy of SpeedReader for the Blood port experiment, either with the
+// original JavaScript engine (baseline) or with the Blood one. The copy has its own bundle ID
+// and settings store, so testing can't touch the user's installed SpeedReader.
+
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { extname, join, resolve } from "node:path";
+
+const REPO_ROOT = resolve(import.meta.dir, "..");
+const OUTPUT_DIR = join(REPO_ROOT, "build/blood-app");
+const BLOOD_WEB_DIR = join(REPO_ROOT, "blood/web");
+const ENGINE_FILE = "engine.wasm";
+
+const TEAM_ID = "4AKSB2RDBU";
+const ORIGINAL_BUNDLE_ID = "com.chriscantu.SpeedReader";
+const ORIGINAL_APP_GROUP = "group.com.speedreader.shared";
+const LEFTOVER_IDENTIFIER = /com\.chriscantu\.SpeedReader(?!Baseline|Blood)|group\.com\.speedreader\.shared/;
+const RENAMED_FILE_TYPES = new Set([".swift", ".js", ".entitlements", ".pbxproj"]);
+
+const VARIANTS = {
+  baseline: { bundleId: `${ORIGINAL_BUNDLE_ID}Baseline`, displayName: "SpeedReader Baseline" },
+  blood: { bundleId: `${ORIGINAL_BUNDLE_ID}Blood`, displayName: "SpeedReader Blood" },
+} as const;
+
+export type Variant = keyof typeof VARIANTS;
+
+interface Manifest {
+  name: string;
+  web_accessible_resources: { resources: string[]; matches: string[] }[];
+}
+
+export function renameIdentifiers(text: string, variant: Variant): string {
+  const { bundleId } = VARIANTS[variant];
+  return text
+    .replaceAll(ORIGINAL_BUNDLE_ID, bundleId)
+    // A group that starts with the team ID needs no provisioning profile on macOS.
+    .replaceAll(ORIGINAL_APP_GROUP, `${TEAM_ID}.${bundleId}`);
+}
+
+export function patchManifest(manifest: Manifest, variant: Variant, addedFiles: string[]): Manifest {
+  const [pageFiles, ...otherEntries] = manifest.web_accessible_resources;
+  const resources = [...new Set([...pageFiles.resources, ...addedFiles])];
+  return {
+    ...manifest,
+    name: VARIANTS[variant].displayName,
+    web_accessible_resources: [{ ...pageFiles, resources }, ...otherEntries],
+  };
+}
+
+function run(command: string, args: string[]): string {
+  try {
+    return execFileSync(command, args, { encoding: "utf-8", stdio: "pipe", maxBuffer: 256 * 1024 * 1024 });
+  } catch (error) {
+    const { stdout = "", stderr = "" } = error as { stdout?: string; stderr?: string };
+    throw new Error(`${command} ${args.join(" ")} failed:\n${stdout}\n${stderr}`, { cause: error });
+  }
+}
+
+function copyRenamedSource(variant: Variant): string {
+  const sourceDir = join(OUTPUT_DIR, `${variant}-source`);
+  rmSync(sourceDir, { recursive: true, force: true });
+  cpSync(join(REPO_ROOT, "SpeedReader"), sourceDir, { recursive: true });
+
+  const files = readdirSync(sourceDir, { recursive: true, encoding: "utf-8" })
+    .filter((path) => RENAMED_FILE_TYPES.has(extname(path)))
+    .map((path) => join(sourceDir, path));
+  for (const file of files) {
+    const renamed = renameIdentifiers(readFileSync(file, "utf-8"), variant);
+    if (LEFTOVER_IDENTIFIER.test(renamed)) {
+      throw new Error(`${file} still has an identifier of the real SpeedReader app`);
+    }
+    writeFileSync(file, renamed);
+  }
+  return sourceDir;
+}
+
+function buildUnsigned(sourceDir: string, variant: Variant): string {
+  const derivedData = join(OUTPUT_DIR, `${variant}-derived-data`);
+  run("xcodebuild", [
+    "build", "-quiet",
+    "-project", join(sourceDir, "SpeedReader.xcodeproj"),
+    "-scheme", "SpeedReader",
+    "-configuration", "Release",
+    "-destination", "platform=macOS,arch=arm64",
+    "-derivedDataPath", derivedData,
+    "CODE_SIGNING_ALLOWED=NO",
+    "REGISTER_APP_GROUPS=NO",
+  ]);
+  return join(derivedData, "Build/Products/Release/SpeedReader.app");
+}
+
+function copyBloodEngine(resourcesDir: string): string[] {
+  if (!existsSync(join(BLOOD_WEB_DIR, ENGINE_FILE))) {
+    throw new Error(`blood/web/${ENGINE_FILE} is missing. Run "make build-blood-engine" first.`);
+  }
+  const files = readdirSync(BLOOD_WEB_DIR).filter((name) => name.endsWith(".js") || name === ENGINE_FILE);
+  for (const name of files) {
+    cpSync(join(BLOOD_WEB_DIR, name), join(resourcesDir, name));
+  }
+  return files;
+}
+
+function findSigningIdentity(): string {
+  const identities = run("security", ["find-identity", "-v", "-p", "codesigning"]).split("\n");
+  const usable = identities.find((line) => line.includes("Apple Development") && !line.includes("REVOKED"));
+  const hash = usable?.match(/[0-9A-F]{40}/)?.[0];
+  if (!hash) throw new Error("No valid Apple Development signing certificate found");
+  return hash;
+}
+
+function sign(bundle: string, entitlements: string, identity: string): void {
+  run("codesign", ["--force", "--sign", identity, "--timestamp=none", "--entitlements", entitlements, bundle]);
+}
+
+export function assembleApp(builtApp: string, sourceDir: string, variant: Variant): string {
+  const { displayName } = VARIANTS[variant];
+  const app = join(OUTPUT_DIR, `${displayName}.app`);
+  rmSync(app, { recursive: true, force: true });
+  cpSync(builtApp, app, { recursive: true, verbatimSymlinks: true });
+  run("plutil", ["-replace", "CFBundleDisplayName", "-string", displayName, join(app, "Contents/Info.plist")]);
+
+  const extension = join(app, "Contents/PlugIns/SpeedReaderExtension.appex");
+  const resourcesDir = join(extension, "Contents/Resources");
+  const addedFiles = variant === "blood" ? copyBloodEngine(resourcesDir) : [];
+  const manifestPath = join(resourcesDir, "manifest.json");
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf-8")) as Manifest;
+  writeFileSync(manifestPath, JSON.stringify(patchManifest(manifest, variant, addedFiles), null, 2));
+
+  const identity = findSigningIdentity();
+  sign(extension, join(sourceDir, "SpeedReaderExtension/SpeedReaderExtension.entitlements"), identity);
+  sign(app, join(sourceDir, "SpeedReader/SpeedReader.entitlements"), identity);
+  run("codesign", ["--verify", "--deep", "--strict", app]);
+  return app;
+}
+
+function main(): void {
+  const variant = process.argv[2];
+  if (variant !== "baseline" && variant !== "blood") {
+    console.error("Usage: bun run scripts/build-blood-app.ts <baseline|blood>");
+    process.exit(1);
+  }
+  const sourceDir = copyRenamedSource(variant);
+  const builtApp = buildUnsigned(sourceDir, variant);
+  console.log(`Built ${assembleApp(builtApp, sourceDir, variant)}`);
+}
+
+if (import.meta.main) main();

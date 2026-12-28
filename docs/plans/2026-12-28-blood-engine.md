@@ -346,5 +346,21 @@ open "build/blood-app/SpeedReader Blood.app"
 - [ ] **Step 4: USER CHECK.** Rebuild and open the Blood app as in Task 2, then:
   1. Run `make test-regression-blood`. Expected: the same results as the baseline.
   2. Read a real article for a few minutes, using pause, sentence jumps, the slider and 3 words per flash.
-- [ ] **Step 5: Write the stage summary** at the top of the log: totals for each column, the three most costly Blood problems, and what this stage can't tell us.
-- [ ] **Step 6: Commit** `docs: record the engine stage results`, then stop. The user decides whether to start stage 2.
+- [ ] **Step 5: Commit** `docs: record engine speed and Safari results`
+
+---
+
+### Task 8: Convert the original tests to Blood
+
+Requested by the user as the final step. It runs only after all 167 original tests pass unmodified. The JavaScript tests stay in place, because converted tests are weaker evidence: the AI wrote them.
+
+**Files:**
+- Create: `blood/engine/converted_{focus,words,chunks,limits,playback}_tests.blood`, `docs/blood-port/converted-tests.md`
+- Modify: `docs/blood-port/log.md`
+
+- [ ] **Step 1: List all 167 original tests** in `converted-tests.md`, each marked "converted" or "can't convert" with the reason. A test can't convert if it checks only the JavaScript wrapper, such as passing `null` or a string where a number belongs.
+- [ ] **Step 2: Convert the rest.** Keep each test's name, input and expected values. Don't compute an expected value with engine code.
+- [ ] **Step 3: Prove they can fail.** In a temporary copy, break one rule per module (focus fraction, sentence pause, chunk boundary, speed limit, sentence jump). At least one converted test must fail for each.
+- [ ] **Step 4: Run** `make test-blood`. Expected: every converted test passes, and the converted and can't-convert counts add up to 167.
+- [ ] **Step 5: Write the stage summary** at the top of the log: totals for each column, build times, bugs by stage, the three most costly Blood problems, and what this stage can't tell us.
+- [ ] **Step 6: Commit** `test: convert the original engine tests to Blood`, then stop. The user decides whether to start stage 2.
