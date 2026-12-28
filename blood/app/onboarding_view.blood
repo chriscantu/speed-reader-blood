@@ -1,0 +1,233 @@
+/// The first-run setup screen and the Safari walkthrough. Wording matches
+/// EnableExtensionView_macOS.swift and SafariWalkthroughView_macOS.swift.
+namespace speedreader
+
+const SETUP_STEPS: [str; 4] = ["Click Safari → Settings", "Click Extensions", "Enable SpeedReader", "Allow on all websites"]
+const SIDE_PAD: f32 = 40.0
+const PICTURE_WIDTH: f32 = 320.0
+const MENU_WIDTH: f32 = 260.0
+/// Brighter than the Swift app's grays, which are hard to read on black.
+const CAPTION_INK: u32 = 0x8a8a92
+
+/// Draws the screen that the state asks for.
+pub fn draw_app(app: AppState, mut v: ui.View<Msg>) {
+    if app.onboarding.replaying { return draw_walkthrough(app, mut v) }
+    match app.onboarding.phase {
+        .EnableExtension => draw_enable(app, mut v)
+        .SafariWalkthrough => draw_walkthrough(app, mut v)
+        .Completed => draw_settings(app, mut v)
+    }
+}
+
+fn centered(mut v: ui.View<Msg>, key: str, text: str, size: f32, face: u8, ink: ui.Color) {
+    let look = v.style(ui.Style { font: ui.Font.aligned(size, face, .Center), color: .Some(ink) })
+    v.text_box(key, text, .Fill, .Hug, look)
+}
+
+// --- Setup ---
+
+pub fn draw_enable(app: AppState, mut v: ui.View<Msg>) {
+    let colors = ui.Theme.dark()
+    let page_height = v.height() - TITLE_BAR_HEIGHT
+    scrolling_page(mut v) { mut v =>
+        let page = v.style(ui.Style { pad: ui.Insets.xy(SIDE_PAD, 24.0) })
+        v.col("setup", ui.Box { gap: 24.0, align: .Center, justify: .Center, min_h: page_height, style: page }) { mut v =>
+            v.system_symbol("book", "book.pages", 72.0, 64.0, 0u8, .Color { color: colors.accent })
+            v.decorative()
+            centered(mut v, "name", "SpeedReader", 30.0, ui.FACE_BOLD, colors.text)
+            v.describe_heading()
+            centered(mut v, "about", "Speed read any web page with Rapid Serial Visual Presentation", 17.0, ui.FACE_REGULAR, colors.muted)
+            card(mut v, "steps", 24.0) { mut v =>
+                for i in 0..SETUP_STEPS.len() { setup_step(mut v, i) }
+            }
+            ui.kit.button(mut v, "open", "Open Safari Settings", ui.kit.ButtonStyle { kind: .Primary, size: .Lg }, THEME, .OpenSafari)
+            ui.kit.button(mut v, "done", "Done — show me how to use it", ui.kit.ButtonStyle { kind: .Ghost, size: .Lg }, THEME, .EnableDone)
+        }
+    }
+    if app.safari_error is .Some(message) { safari_alert(mut v, message) }
+}
+
+fn setup_step(mut v: ui.View<Msg>, index: u64) {
+    v.row_ix(index, ui.Box { gap: 12.0, align: .Center }) { mut v =>
+        let circle = v.style(ui.Style { corners: .Circle, bg: .Some(ui.Theme.dark().accent) })
+        v.row("circle", ui.Box { w: .Fixed { pt: 24.0 }, h: .Fixed { pt: 24.0 }, align: .Center, style: circle }) { mut v =>
+            centered(mut v, "number", "${index + 1}", 12.0, ui.FACE_BOLD, gray(1.0))
+        }
+        v.text("step", SETUP_STEPS[index], body_text(mut v))
+    }
+}
+
+fn safari_alert(mut v: ui.View<Msg>, message: str) {
+    ui.kit.dialog(mut v, "alert", true, "Unable to Open Settings", THEME, .DismissSafariError) { mut v =>
+        v.text("message", message, body_text(mut v))
+        ui.kit.button(mut v, "ok", "OK", ui.kit.ButtonStyle { kind: .Primary, size: .Lg }, THEME, .DismissSafariError)
+    }
+}
+
+// --- Walkthrough ---
+
+pub fn draw_walkthrough(app: AppState, mut v: ui.View<Msg>) {
+    v.col("walkthrough", ui.Box.fill()) { mut v =>
+        title_bar(mut v)
+        progress(mut v, app.step)
+        let middle = v.style(ui.Style { pad: ui.Insets.xy(SIDE_PAD, 0.0) })
+        v.col("step", ui.Box { h: .Fill, gap: 20.0, align: .Center, justify: .Center, style: middle }) { mut v =>
+            match app.step {
+                0 => open_safari_step(mut v)
+                1 => toolbar_step(mut v, app.app_path)
+                2 => menu_step(mut v, app.app_path)
+                _ => reading_step(mut v)
+            }
+        }
+        step_buttons(mut v, app.step)
+    }
+}
+
+fn progress(mut v: ui.View<Msg>, step: i64) {
+    let colors = ui.Theme.dark()
+    let sides = v.style(ui.Style { pad: ui.Insets.xy(PAGE_PAD, 8.0) })
+    v.row("progress", ui.Box { align: .Center, style: sides }) { mut v =>
+        picture(mut v, "bars", "Step ${step + 1} of ${WALKTHROUGH_STEPS}", ui.Sizing.Hug) { mut v =>
+            v.row("bars", ui.Box { w: .Hug, gap: 6.0 }) { mut v =>
+                for i in 0..WALKTHROUGH_STEPS {
+                    let bar = v.style(ui.Style { radius: 2.0, bg: .Some(if i <= step { colors.accent } else { colors.subtle }) })
+                    v.rect("bar${i}", ui.Box { w: .Fixed { pt: 28.0 }, h: .Fixed { pt: 4.0 }, style: bar })
+                }
+            }
+        }
+        v.space()
+        ui.kit.button(mut v, "skip", "Skip", ui.kit.ButtonStyle { kind: .Ghost, size: .Lg }, THEME, .FinishWalkthrough)
+    }
+}
+
+fn step_buttons(mut v: ui.View<Msg>, step: i64) {
+    let sides = v.style(ui.Style { pad: ui.Insets.xy(PAGE_PAD, 24.0) })
+    v.row("buttons", ui.Box { style: sides }) { mut v =>
+        if step > 0 {
+            ui.kit.button(mut v, "back", "Back", ui.kit.ButtonStyle { kind: .Ghost, size: .Lg }, THEME, .PreviousStep)
+        }
+        v.space()
+        let primary = ui.kit.ButtonStyle { kind: .Primary, size: .Lg }
+        if step < WALKTHROUGH_STEPS - 1 {
+            ui.kit.button(mut v, "next", "Next", primary, THEME, .NextStep)
+        } else {
+            ui.kit.button(mut v, "next", "Got it", primary, THEME, .FinishWalkthrough)
+        }
+    }
+}
+
+fn step_words(mut v: ui.View<Msg>, title: str, text: str) {
+    let colors = ui.Theme.dark()
+    centered(mut v, "title", title, 20.0, ui.FACE_SEMIBOLD, colors.text)
+    v.describe_heading()
+    centered(mut v, "text", text, 14.0, ui.FACE_REGULAR, colors.muted)
+}
+
+/// Draws `art`, which VoiceOver reads as one picture called `label`.
+fn picture(mut v: ui.View<Msg>, key: str, label: str, width: ui.Sizing, art: |mut ui.View<Msg>| -> ()) {
+    v.stack(key, ui.Box { w: width }) { mut v =>
+        v.col("art", ui.Box { w: width }) { mut v =>
+            v.decorative()
+            art(mut v)
+        }
+        v.rect("spoken", ui.Box.fill())
+        v.describe_image(label)
+    }
+}
+
+fn app_icon(mut v: ui.View<Msg>, app_path: str, size: f32) {
+    v.icon("app_icon", app_path, ui.Size { w: size, h: size }, ui.IconSpec { kind: .File, tint: .Native {} })
+}
+
+fn placeholder(mut v: ui.View<Msg>, key: str, size: f32, level: f32) {
+    let look = v.style(ui.Style { radius: 5.0, bg: .Some(gray(level)) })
+    v.rect(key, ui.Box { w: .Fixed { pt: size }, h: .Fixed { pt: size }, style: look })
+}
+
+fn open_safari_step(mut v: ui.View<Msg>) {
+    v.system_symbol("compass", "safari", 72.0, 56.0, 0u8, .Color { color: ui.Theme.dark().accent })
+    v.decorative()
+    step_words(mut v, "Open Safari", "Navigate to any article or web page you'd like to read")
+}
+
+fn toolbar_step(mut v: ui.View<Msg>, app_path: str) {
+    picture(mut v, "toolbar", "Safari toolbar. Click the SpeedReader icon in the extensions area.", .Fixed { pt: PICTURE_WIDTH }) { mut v =>
+        let bar = v.style(ui.Style { pad: ui.Insets.xy(12.0, 10.0), radius: 10.0, bg: .Some(gray(0.93)) })
+        v.col("bar", ui.Box { gap: 8.0, style: bar }) { mut v =>
+            v.row("dots", ui.Box { gap: 6.0 }) { mut v =>
+                window_dot(mut v, "close", 0xff5f57)
+                window_dot(mut v, "minimize", 0xfebc2e)
+                window_dot(mut v, "zoom", 0x28c840)
+            }
+            v.row("tools", ui.Box { gap: 6.0, align: .Center }) { mut v =>
+                let gray_ink = ui.IconTint.Color { color: gray(0.45) }
+                v.system_symbol("left", "chevron.left", 14.0, 11.0, 0u8, gray_ink)
+                v.system_symbol("right", "chevron.right", 14.0, 11.0, 0u8, gray_ink)
+                let address = v.style(ui.Style { pad: ui.Insets.xy(10.0, 5.0), radius: 6.0, bg: .Some(gray(0.85)) })
+                v.row("address", ui.Box { style: address }) { mut v =>
+                    v.text("site", "example.com", ink_text(mut v, 12.0, ui.FACE_REGULAR, gray(0.3)))
+                }
+                placeholder(mut v, "before", 20.0, 0.82)
+                app_icon(mut v, app_path, 24.0)
+                placeholder(mut v, "after", 20.0, 0.82)
+            }
+        }
+    }
+    step_words(mut v, "Find extensions in the toolbar", "Look for the extensions area to the right of the address bar")
+}
+
+fn window_dot(mut v: ui.View<Msg>, key: str, color: u32) {
+    let look = v.style(ui.Style { corners: .Circle, bg: .Some(ui.Color.from_rgb(color, 1.0)) })
+    v.rect(key, ui.Box { w: .Fixed { pt: 11.0 }, h: .Fixed { pt: 11.0 }, style: look })
+}
+
+fn menu_step(mut v: ui.View<Msg>, app_path: str) {
+    let colors = ui.Theme.dark()
+    picture(mut v, "menu", "Extensions menu. SpeedReader is highlighted.", .Fixed { pt: MENU_WIDTH }) { mut v =>
+        card(mut v, "list", CARD_PAD) { mut v =>
+            v.text("heading", "Extensions", ink_text(mut v, 12.0, ui.FACE_SEMIBOLD, colors.muted))
+            menu_row(mut v, "other", "Other Extension", ui.FACE_REGULAR, colors.muted) { mut v => placeholder(mut v, "box", 28.0, 0.23) }
+            menu_row(mut v, "ours", "SpeedReader", ui.FACE_SEMIBOLD, ui.Color.from_rgb(0xff8a80, 1.0)) { mut v => app_icon(mut v, app_path, 28.0) }
+            menu_row(mut v, "another", "Another Extension", ui.FACE_REGULAR, colors.muted) { mut v => placeholder(mut v, "box", 28.0, 0.23) }
+        }
+    }
+    step_words(mut v, "Click SpeedReader", "Click the red SpeedReader icon — the page content will load into the speed reader")
+}
+
+fn menu_row(mut v: ui.View<Msg>, key: str, name: str, face: u8, ink: ui.Color, icon: |mut ui.View<Msg>| -> ()) {
+    v.row(key, ui.Box { gap: 10.0, align: .Center }) { mut v =>
+        icon(mut v)
+        v.text("name", name, ink_text(mut v, 14.0, face, ink))
+    }
+}
+
+fn reading_step(mut v: ui.View<Msg>) {
+    let caption = ui.Color.from_rgb(CAPTION_INK, 1.0)
+    let focus = ui.Color.from_rgb(FOCUS_LETTER_INK, 1.0)
+    picture(mut v, "reader", "Speed reader preview showing the word quick with focus-point highlighting", .Fixed { pt: PICTURE_WIDTH }) { mut v =>
+        let paper = v.style(ui.Style { pad: ui.Insets.all(20.0), radius: 12.0, bg: .Some(gray(0.0)) })
+        v.col("paper", ui.Box { gap: 14.0, align: .Center, style: paper }) { mut v =>
+            centered(mut v, "sentence", "The quick brown fox jumps over the lazy dog", 11.0, ui.FACE_REGULAR, caption)
+            // The original highlights the "i", though the reader itself would highlight the "u".
+            v.row("word", ui.Box { justify: .Center }) { mut v =>
+                v.text("before", "qu", ink_text(mut v, 32.0, ui.FACE_LIGHT, gray(0.77)))
+                v.text("focus", "i", ink_text(mut v, 32.0, ui.FACE_LIGHT, focus))
+                v.text("after", "ck", ink_text(mut v, 32.0, ui.FACE_LIGHT, gray(0.77)))
+            }
+            v.row("controls", ui.Box { gap: 20.0, justify: .Center }) { mut v =>
+                control_circle(mut v, "back", "chevron.left", caption)
+                control_circle(mut v, "play", "play.fill", focus)
+                control_circle(mut v, "forward", "chevron.right", caption)
+            }
+            centered(mut v, "keys", "Space to pause · ← → to navigate", 11.0, ui.FACE_REGULAR, caption)
+        }
+    }
+    step_words(mut v, "Start reading!", "Press Space to pause. Use ← → to navigate between sentences.")
+}
+
+fn control_circle(mut v: ui.View<Msg>, key: str, symbol: str, ink: ui.Color) {
+    let ring = v.style(ui.Style { corners: .Circle, border_w: 1.5, border: .Some(ink), pad: ui.Insets.all(8.0) })
+    v.row(key, ui.Box { w: .Fixed { pt: 32.0 }, h: .Fixed { pt: 32.0 }, style: ring }) { mut v =>
+        v.system_symbol("symbol", symbol, 16.0, 12.0, 0u8, .Color { color: ink })
+    }
+}

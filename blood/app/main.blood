@@ -8,7 +8,7 @@ const WINDOW_MIN_SIZE: ui.app.Size = ui.app.Size { w: 400.0, h: 500.0 }
 const SHARED_SUITE: std.ffi.CStr = c"4AKSB2RDBU.com.chriscantu.SpeedReaderBlood"
 const COULD_NOT_OPEN: u8 = 2
 
-bundle App = { ui.WindowHost, MacSettings }
+bundle App = { ui.WindowHost, MacSettings, SafariCalls, std.sys.Clock.Live }
 
 pub fn main() -> u8 {
     provide { App } {
@@ -21,24 +21,24 @@ pub fn main() -> u8 {
 
 fn load_state(store: Store, sync_available: bool) -> AppState needs { Cocoa, objc.AutoreleasePool } {
     objc.with_autorelease_pool() {
-        AppState { settings: load_settings(store), onboarding: load_onboarding(store), sync_available }
+        AppState { settings: load_settings(store), onboarding: load_onboarding(store), sync_available, app_path: app_path() }
     }
 }
 
-/// Saves what `effect` asks for. Returns the scrolling it asks for, which needs the window.
-fn carry_out(mut app: AppState, store: Store, effect: Effect) -> Option<bool> needs { Cocoa, objc.AutoreleasePool } {
+/// Saves what `effect` asks for. The window's loop handles the effects that aren't about saving.
+/// `now` is in seconds since 1970.
+fn carry_out(mut app: AppState, store: Store, effect: Effect, now: f64) needs { Cocoa, objc.AutoreleasePool } {
     match effect {
-        .Save { change } => {
-            save_setting(store, change)
-            .None
-        }
-        .Replay => {
-            replay_walkthrough(mut app.onboarding, store)
-            .None
-        }
-        .ScrollPage { down } => .Some(down)
+        .Save { change } => save_setting(store, change)
+        .Replay => replay_walkthrough(mut app.onboarding, store)
+        .CompleteEnable => complete_enable_extension(mut app.onboarding, store)
+        .CompleteWalkthrough => complete_walkthrough(mut app.onboarding, store, now)
+        .RecordStep { step } => record_step(store, step)
+        .ScrollPage { down: _ } | .OpenSafari | .ReadSafariError => ()
     }
 }
+
+fn seconds_since_1970() -> f64 needs { std.sys.Clock } { std.sys.Clock.wall().ns.to_f64() / 1.0e9 }
 
 /// Follows the loop in the library's `ui.app.run`, which can't load fonts or scroll.
 fn run_window(store: Store, sync_available: bool) -> u8 needs { App } {
@@ -46,6 +46,7 @@ fn run_window(store: Store, sync_available: bool) -> u8 needs { App } {
     let runner = ui.app.Runner.open<ui.app.Main, Msg>()
     defer runner.close()
     let window = ui.app.WindowSpec { kind: .Standard { initial_size: WINDOW_SIZE, min: .Some(WINDOW_MIN_SIZE) } }
+    let error_line = open_error_line()
     let opened = false
     let clean = true
     defer { if !clean { runner.abort_turn() } }
@@ -54,6 +55,7 @@ fn run_window(store: Store, sync_available: bool) -> u8 needs { App } {
         clean = false
         runner.sh.clear()
         runner.sh.window_with(ui.app.MAIN, "SpeedReader", window)
+        if error_line is .Some(line) { runner.sh.fd(line.read_end, .SafariAnswered) }
         runner.reconcile_windows()
         if !opened && !runner.is_open(ui.app.MAIN) {
             clean = true
@@ -85,14 +87,18 @@ fn run_window(store: Store, sync_available: bool) -> u8 needs { App } {
                     pump = runner.poll_and_begin_route()
                 }
                 .Draw { slot: _ } => {
-                    with_slot(mut runner) { mut slot => draw_settings(app, mut slot.session.scene.draft) }
+                    with_slot(mut runner) { mut slot => draw_app(app, mut slot.session.scene.draft) }
                     pump = runner.after_draw()
                 }
                 .On { slot, msg } => {
                     let commands = runner.begin_on_any(slot)
                     for effect in apply(mut app, msg) {
-                        let asked = objc.with_autorelease_pool() { carry_out(mut app, store, effect) }
-                        if asked is .Some(_) { scroll = asked }
+                        match effect {
+                            .ScrollPage { down } => scroll = .Some(down)
+                            .OpenSafari => objc.with_autorelease_pool() { open_safari_settings(error_line) }
+                            .ReadSafariError => if error_line is .Some(line) { show_safari_error(mut app, receive_error(line)) }
+                            _ => objc.with_autorelease_pool() { carry_out(mut app, store, effect, seconds_since_1970()) }
+                        }
                     }
                     pump = runner.end_on_any(slot, move commands)
                 }

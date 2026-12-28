@@ -9,11 +9,13 @@ Package {
     ]
     ffi: Ffi {
         symbols: [
-            "NSUserDefaults", "NSString", "NSNumber", "NSBundle", "mainBundle", "pathForResource:ofType:", "alloc", "release", "initWithSuiteName:", "standardUserDefaults",
+            "NSUserDefaults", "NSString", "NSNumber", "NSBundle", "mainBundle", "pathForResource:ofType:", "bundlePath", "alloc", "release", "initWithSuiteName:", "standardUserDefaults",
             "removePersistentDomainForName:", "stringWithUTF8String:", "getCString:maxLength:encoding:",
             "isKindOfClass:", "doubleValue", "objectForKey:", "stringForKey:", "setInteger:forKey:",
             "setDouble:forKey:", "setBool:forKey:", "setObject:forKey:", "removeObjectForKey:",
+            "SFSafariApplication", "showPreferencesForExtensionWithIdentifier:completionHandler:", "localizedDescription",
+            "_Block_copy", "pipe",
         ]
-        macos: Link { frameworks: ["Foundation"] }
+        macos: Link { frameworks: ["Foundation", "SafariServices"] }
     }
 }

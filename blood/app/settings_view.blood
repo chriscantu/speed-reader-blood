@@ -1,19 +1,11 @@
 /// The settings screen. Wording matches SettingsView.swift.
 namespace speedreader
 
-const THEME: ui.tokens.Theme = .Dark
-/// The library draws behind the title bar, so the page has to leave room for the window buttons.
-const TITLE_BAR_HEIGHT: f32 = 32.0
-const PAGE_PAD: f32 = 24.0
-const CARD_PAD: f32 = 16.0
-const CARD_BORDER: f32 = 1.0
 const ROW_GAP: f32 = 8.0
 const STEP_BUTTON: f32 = 40.0
 const LIMIT_WIDTH: f32 = 28.0
 const PICKER_WIDTH: f32 = 210.0
 const SEGMENTS_WIDTH: f32 = 160.0
-/// Less than a full window, so the last control seen stays on screen.
-const PAGE_SCROLL_SHARE: f32 = 0.8
 /// Room left beside the words, because text that exactly fills its row can wrap.
 const PREVIEW_SLACK: f32 = 8.0
 /// A little extra, because text that only just fits can still wrap.
@@ -21,8 +13,6 @@ const SECOND_SHRINK: f32 = 0.98
 const MIN_PREVIEW_SCALE: f32 = 0.3
 
 const WARNING_INK: u32 = 0xff9f0a
-/// Matches `--sr-accent` in overlay.css.
-const FOCUS_LETTER_INK: u32 = 0x0891b2
 
 const FONTS: [ReaderFont; 5] = [.System, .OpenDyslexic, .NewYork, .Georgia, .Menlo]
 const PAPERS: [Paper; 4] = [.White, .Cream, .Slate, .Black]
@@ -31,63 +21,23 @@ const ALIGNMENTS: [Alignment; 2] = [.FocusLock, .Center]
 pub fn draw_settings(app: AppState, mut v: ui.View<Msg>) {
     let card_width = v.width() - 2.0 * PAGE_PAD
     let row_width = card_width - 2.0 * (CARD_PAD + CARD_BORDER)
-    v.key(.PageUp, ui.Mods {}, .ScrollPage { down: false })
-    v.key(.PageDown, ui.Mods {}, .ScrollPage { down: true })
-    v.col("window", ui.Box.fill()) { mut v =>
-        title_bar(mut v)
-        v.scroll("page", ui.Box.fill()) { mut v =>
-            let page = v.style(ui.Style { pad: ui.Insets.xy(PAGE_PAD, 16.0) })
-            v.col("content", ui.Box { gap: 12.0, style: page }) { mut v =>
-                if !app.sync_available { sync_warning(mut v) }
-                section_title(mut v, "speed_title", "Reading Speed")
-                speed_card(mut v, app.settings, row_width)
-                v.text("speed_note", "Pauses briefly on periods, commas, and other punctuation for easier comprehension.", quiet_text(mut v))
-                section_title(mut v, "look_title", "Appearance")
-                appearance_card(mut v, app, row_width)
-                ui.kit.button(mut v, "replay", "How to Use in Safari", ui.kit.ButtonStyle { size: .Lg }, THEME, .Replay)
-            }
+    scrolling_page(mut v) { mut v =>
+        let page = v.style(ui.Style { pad: ui.Insets.xy(PAGE_PAD, 16.0) })
+        v.col("content", ui.Box { gap: 12.0, style: page }) { mut v =>
+            if !app.sync_available { sync_warning(mut v) }
+            section_title(mut v, "speed_title", "Reading Speed")
+            speed_card(mut v, app.settings, row_width)
+            v.text("speed_note", "Pauses briefly on periods, commas, and other punctuation for easier comprehension.", quiet_text(mut v))
+            section_title(mut v, "look_title", "Appearance")
+            appearance_card(mut v, app, row_width)
+            ui.kit.button(mut v, "replay", "How to Use in Safari", ui.kit.ButtonStyle { size: .Lg }, THEME, .Replay)
         }
     }
 }
 
-/// The library hides the window's own title, so this draws it.
-fn title_bar(mut v: ui.View<Msg>) {
-    v.row("title_bar", ui.Box { h: .Fixed { pt: TITLE_BAR_HEIGHT }, align: .Center, justify: .Center }) { mut v =>
-        v.text("title", "SpeedReader", ink_text(mut v, 13.0, ui.FACE_SEMIBOLD, ui.Theme.dark().muted))
-    }
-}
-
-/// Scrolls most of a window height. The library has no key for this, and its Tab key reaches only the
-/// controls that are on screen, so a short window needs it.
-pub fn scroll_page(mut scene: ui.Scene<Msg>, mut app: AppState, down: bool) {
-    let size = scene.slab.v.vp()
-    let distance = size.h * PAGE_SCROLL_SHARE
-    scene.input_with(mut app, .Wheel {
-        x: size.w * 0.5, y: size.h * 0.5, dy: if down { distance } else { -distance }
-    }, draw_settings, |mut _app, move _msg, move cmds| cmds)
-}
-
-// --- Shared pieces ---
-
-fn ink_text(mut v: ui.View<Msg>, size: f32, face: u8, ink: ui.Color) -> ui.StyleId {
-    v.style(ui.Style { font: ui.Font.sized(size, face), color: .Some(ink) })
-}
-
-fn body_text(mut v: ui.View<Msg>) -> ui.StyleId { ink_text(mut v, 15.0, ui.FACE_REGULAR, ui.Theme.dark().text) }
-fn quiet_text(mut v: ui.View<Msg>) -> ui.StyleId { ink_text(mut v, 13.0, ui.FACE_REGULAR, ui.Theme.dark().muted) }
-
 fn section_title(mut v: ui.View<Msg>, key: str, title: str) {
     v.text(key, title, ink_text(mut v, 13.0, ui.FACE_SEMIBOLD, ui.Theme.dark().muted))
     v.describe_heading()
-}
-
-fn card(mut v: ui.View<Msg>, key: str, side_pad: f32, body: |mut ui.View<Msg>| -> ()) {
-    let colors = ui.Theme.dark()
-    let look = v.style(ui.Style {
-        pad: ui.Insets.xy(side_pad, CARD_PAD), radius: 12.0, bg: .Some(colors.surface)
-        border_w: CARD_BORDER, border: .Some(colors.border)
-    })
-    v.col(key, ui.Box { gap: 12.0, style: look }, body)
 }
 
 /// A label on the left with its control on the right.
@@ -273,11 +223,6 @@ fn Paper.colors(paper: Paper) -> (ui.Color, ui.Color) {
         .Slate => (gray(0.165), gray(0.867))
         .Black => (gray(0.0), gray(0.878))
     }
-}
-
-fn gray(level: f32) -> ui.Color {
-    let byte = std.f32.round(level * 255.0).to_u8()
-    ui.Color.srgb(byte, byte, byte, 1.0)
 }
 
 /// Where `main` loads each font.

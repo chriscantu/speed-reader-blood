@@ -1,4 +1,4 @@
-/// Loads the reader's fonts so the preview can show them.
+/// Finds the app's own files, and loads the reader's fonts so the preview can show them.
 namespace speedreader
 
 /// macOS doesn't list New York by name, so it's loaded from its file.
@@ -31,6 +31,16 @@ fn bundled_font(name: std.ffi.CStr, kind: std.ffi.CStr) -> Option<str> needs { C
             .None => .None
         }
     } }
+}
+
+/// Where the running app is, or an empty string if its path is too long.
+pub fn app_path() -> str needs { Cocoa, objc.AutoreleasePool } {
+    let bundle = Cocoa.main_bundle(Cocoa.bundle_class())
+    defer objc.end_autoreleased(move bundle)
+    let path = Cocoa.bundle_path(bundle)
+    defer objc.end_autoreleased(move path)
+    let bytes: [u8; 1024] = [0; 1024]
+    copied_text(path, mut bytes) ?? ""
 }
 
 /// Loads every font into `window` and returns the ones that couldn't be loaded.

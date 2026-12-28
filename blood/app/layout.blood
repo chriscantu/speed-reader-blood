@@ -1,0 +1,61 @@
+/// Drawing pieces that every screen uses.
+namespace speedreader
+
+const THEME: ui.tokens.Theme = .Dark
+/// The library draws behind the title bar, so the page has to leave room for the window buttons.
+const TITLE_BAR_HEIGHT: f32 = 32.0
+const PAGE_PAD: f32 = 24.0
+const CARD_PAD: f32 = 16.0
+const CARD_BORDER: f32 = 1.0
+/// Matches `--sr-accent` in overlay.css.
+const FOCUS_LETTER_INK: u32 = 0x0891b2
+/// Less than a full window, so the last control seen stays on screen.
+const PAGE_SCROLL_SHARE: f32 = 0.8
+
+/// A page below the title bar that scrolls when the window is short.
+fn scrolling_page(mut v: ui.View<Msg>, body: |mut ui.View<Msg>| -> ()) {
+    v.key(.PageUp, ui.Mods {}, .ScrollPage { down: false })
+    v.key(.PageDown, ui.Mods {}, .ScrollPage { down: true })
+    v.col("window", ui.Box.fill()) { mut v =>
+        title_bar(mut v)
+        v.scroll("page", ui.Box.fill(), body)
+    }
+}
+
+/// The library hides the window's own title, so this draws it.
+fn title_bar(mut v: ui.View<Msg>) {
+    v.row("title_bar", ui.Box { h: .Fixed { pt: TITLE_BAR_HEIGHT }, align: .Center, justify: .Center }) { mut v =>
+        v.text("title", "SpeedReader", ink_text(mut v, 13.0, ui.FACE_SEMIBOLD, ui.Theme.dark().muted))
+    }
+}
+
+/// Scrolls most of a window height. The library has no key for this, and its Tab key reaches only the
+/// controls that are on screen, so a short window needs it.
+pub fn scroll_page(mut scene: ui.Scene<Msg>, mut app: AppState, down: bool) {
+    let size = scene.slab.v.vp()
+    let distance = size.h * PAGE_SCROLL_SHARE
+    scene.input_with(mut app, .Wheel {
+        x: size.w * 0.5, y: size.h * 0.5, dy: if down { distance } else { -distance }
+    }, draw_app, |mut _app, move _msg, move cmds| cmds)
+}
+
+fn ink_text(mut v: ui.View<Msg>, size: f32, face: u8, ink: ui.Color) -> ui.StyleId {
+    v.style(ui.Style { font: ui.Font.sized(size, face), color: .Some(ink) })
+}
+
+fn body_text(mut v: ui.View<Msg>) -> ui.StyleId { ink_text(mut v, 15.0, ui.FACE_REGULAR, ui.Theme.dark().text) }
+fn quiet_text(mut v: ui.View<Msg>) -> ui.StyleId { ink_text(mut v, 13.0, ui.FACE_REGULAR, ui.Theme.dark().muted) }
+
+fn card(mut v: ui.View<Msg>, key: str, side_pad: f32, body: |mut ui.View<Msg>| -> ()) {
+    let colors = ui.Theme.dark()
+    let look = v.style(ui.Style {
+        pad: ui.Insets.xy(side_pad, CARD_PAD), radius: 12.0, bg: .Some(colors.surface)
+        border_w: CARD_BORDER, border: .Some(colors.border)
+    })
+    v.col(key, ui.Box { gap: 12.0, style: look }, body)
+}
+
+fn gray(level: f32) -> ui.Color {
+    let byte = std.f32.round(level * 255.0).to_u8()
+    ui.Color.srgb(byte, byte, byte, 1.0)
+}

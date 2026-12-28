@@ -16,7 +16,7 @@ fn open_window(app: AppState, width: f32, height: f32) -> ui.Scene<Msg> {
 
 fn redraw(mut window: ui.Scene<Msg>, app: AppState) {
     let shell = ui.Window.headless(.Dark)
-    let _ = window.step_with(app, mut shell, ui.OutlineText {}, draw_settings)
+    let _ = window.step_with(app, mut shell, ui.OutlineText {}, draw_app)
 }
 
 /// Everything VoiceOver would read, as label and value pairs.
@@ -135,7 +135,7 @@ test "Tab reaches every control" {
     let window = open_window(app, 520.0, 900.0)
     let reached: Vec<ui.Id> = []
     for _ in 0..20u64 {
-        window.input_with(mut app, .Key { key: .Tab }, draw_settings, update_state)
+        window.input_with(mut app, .Key { key: .Tab }, draw_app, update_state)
         redraw(mut window, app)
         reached.push(window.eph.focus)
     }
@@ -148,8 +148,8 @@ test "Tab reaches every control" {
 }
 
 fn press(mut window: ui.Scene<Msg>, mut app: AppState, label: str, key: ui.KeyIn) {
-    window.input_with(mut app, .Focus { id: id_of(window, label) }, draw_settings, update_state)
-    window.input_with(mut app, .Key { key }, draw_settings, update_state)
+    window.input_with(mut app, .Focus { id: id_of(window, label) }, draw_app, update_state)
+    window.input_with(mut app, .Key { key }, draw_app, update_state)
     redraw(mut window, app)
 }
 
@@ -213,7 +213,7 @@ test "Blood's layout and contrast checks find nothing at either window size" {
 
 fn tab_to(mut window: ui.Scene<Msg>, mut app: AppState, id: ui.Id) -> bool {
     for _ in 0..20u64 {
-        window.input_with(mut app, .Key { key: .Tab }, draw_settings, update_state)
+        window.input_with(mut app, .Key { key: .Tab }, draw_app, update_state)
         redraw(mut window, app)
         if window.eph.focus == id { return true }
     }

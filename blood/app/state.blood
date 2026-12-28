@@ -3,6 +3,7 @@ namespace speedreader
 
 const WPM_STEP: i64 = 25
 const FONT_SIZE_STEP: i64 = 2
+const WALKTHROUGH_STEPS: i64 = 4
 
 @derive(Copy, Eq, Show) pub enum Menu { Font, Paper, Alignment }
 
@@ -14,6 +15,12 @@ pub struct AppState {
     pub open_menu: Option<Menu> = .None
     /// Fonts that macOS couldn't load, so the preview can't show them.
     pub missing_fonts: Vec<ReaderFont> = []
+    /// The walkthrough step on screen, counted from 0.
+    pub step: i64 = 0
+    /// Why Safari's settings couldn't be opened. Shown until it's dismissed.
+    pub safari_error: Option<str> = .None
+    /// Where the app is, so the walkthrough can show its real icon.
+    pub app_path: str = ""
 }
 
 @derive(Copy, Eq, Show)
@@ -25,6 +32,14 @@ pub enum Msg {
     CloseMenu
     ScrollPage { down: bool }
     Replay
+    OpenSafari
+    /// Safari sent an error through the pipe.
+    SafariAnswered
+    DismissSafariError
+    EnableDone
+    NextStep
+    PreviousStep
+    FinishWalkthrough
 }
 
 /// Work that reaches outside the window. `main` carries it out.
@@ -33,6 +48,11 @@ pub enum Effect {
     Save { change: Change }
     ScrollPage { down: bool }
     Replay
+    OpenSafari
+    ReadSafariError
+    CompleteEnable
+    CompleteWalkthrough
+    RecordStep { step: i64 }
 }
 
 /// Updates the state for one message and returns the work that's left to do.
@@ -53,7 +73,29 @@ pub fn apply(mut app: AppState, msg: Msg) -> Vec<Effect> {
             []
         }
         .ScrollPage { down } => [Effect.ScrollPage { down }]
-        .Replay => [Effect.Replay]
+        .Replay => {
+            app.step = 0
+            [Effect.Replay]
+        }
+        .OpenSafari => [Effect.OpenSafari]
+        .SafariAnswered => [Effect.ReadSafariError]
+        .DismissSafariError => {
+            app.safari_error = .None
+            []
+        }
+        .EnableDone => {
+            app.step = 0
+            [Effect.CompleteEnable]
+        }
+        .NextStep => go_to_step(mut app, app.step + 1)
+        .PreviousStep => go_to_step(mut app, app.step - 1)
+        .FinishWalkthrough => {
+            if app.onboarding.replaying {
+                dismiss_replay(mut app.onboarding)
+                return []
+            }
+            [Effect.CompleteWalkthrough]
+        }
     }
 }
 
@@ -65,4 +107,15 @@ priv fn change_setting(mut app: AppState, change: Change) -> Vec<Effect> {
     let saved = set_setting(mut app.settings, change)
     if app.settings == before { return [] }
     [Effect.Save { change: saved }]
+}
+
+priv fn go_to_step(mut app: AppState, step: i64) -> Vec<Effect> {
+    if step < 0 || step >= WALKTHROUGH_STEPS { return [] }
+    app.step = step
+    if app.onboarding.replaying { return [] }
+    [Effect.RecordStep { step }]
+}
+
+pub fn show_safari_error(mut app: AppState, reason: str) {
+    app.safari_error = .Some("Could not open Safari settings: ${reason}")
 }

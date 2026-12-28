@@ -1,0 +1,145 @@
+/// Tests for the first-run setup screen and the Safari walkthrough.
+namespace speedreader
+
+const TEST_NOW: f64 = 1000.0
+
+fn new_app(phase: Phase) -> AppState {
+    AppState { settings: Settings.defaults(), onboarding: Onboarding { phase } }
+}
+
+/// Sends `msg` and saves what it asks for, as `main` does.
+fn send(mut app: AppState, store: Store, msg: Msg) needs { Cocoa, objc.AutoreleasePool } {
+    for effect in apply(mut app, msg) { carry_out(mut app, store, effect, TEST_NOW) }
+}
+
+const WRITTEN_STEPS: [str; 4] = ["Click Safari → Settings", "Click Extensions", "Enable SpeedReader", "Allow on all websites"]
+
+test "a first launch shows the setup screen with its four written steps" {
+    let window = open_window(new_app(.EnableExtension), 520.0, 900.0)
+    assert says(window, "Speed read any web page with Rapid Serial Visual Presentation")
+    for step in WRITTEN_STEPS { assert says(window, step) }
+    assert says(window, "Open Safari Settings")
+    assert says(window, "Done — show me how to use it")
+    assert !says(window, "Skip") && !says(window, "Font")
+}
+
+/// Title, text and spoken picture description of each step.
+const WALKTHROUGH: [(str, str, str); 4] = [
+    ("Open Safari", "Navigate to any article or web page you'd like to read", ""),
+    ("Find extensions in the toolbar", "Look for the extensions area to the right of the address bar",
+        "Safari toolbar. Click the SpeedReader icon in the extensions area."),
+    ("Click SpeedReader", "Click the red SpeedReader icon — the page content will load into the speed reader",
+        "Extensions menu. SpeedReader is highlighted."),
+    ("Start reading!", "Press Space to pause. Use ← → to navigate between sentences.",
+        "Speed reader preview showing the word quick with focus-point highlighting"),
+]
+
+test "each walkthrough step has the Swift app's title, text and spoken picture" {
+    let app = new_app(.SafariWalkthrough)
+    for i in 0..4u64 {
+        app.step = i.to_i64()
+        let window = open_window(app, 520.0, 900.0)
+        let (title, text, picture) = WALKTHROUGH[i]
+        assert says(window, title) && says(window, text)
+        if picture != "" { assert says(window, picture) }
+        assert says(window, "Step ${i + 1} of 4")
+        assert says(window, "Skip")
+        assert says(window, "Back") == (i > 0)
+        assert says(window, "Next") == (i < 3)
+        assert says(window, "Got it") == (i == 3)
+    }
+}
+
+test "the last step's picture keeps the original's sample text" {
+    let app = new_app(.SafariWalkthrough)
+    app.step = 3
+    let window = open_window(app, 520.0, 900.0)
+    assert draws(window, "The quick brown fox jumps over the lazy dog")
+    assert draws(window, "Space to pause · ← → to navigate")
+}
+
+test "setup, walkthrough and settings follow each other, and each step is saved" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.flow") { store =>
+        let app = new_app(.EnableExtension)
+        send(mut app, store, .EnableDone)
+        assert app.onboarding.phase == .SafariWalkthrough && app.step == 0
+        assert store.whole_number(LAST_STEP_KEY) is .None
+        send(mut app, store, .NextStep)
+        assert app.step == 1 && store.whole_number(LAST_STEP_KEY) == .Some(1)
+        send(mut app, store, .NextStep)
+        send(mut app, store, .PreviousStep)
+        assert app.step == 1 && store.whole_number(LAST_STEP_KEY) == .Some(1)
+        send(mut app, store, .FinishWalkthrough)
+        assert store.text(PHASE_KEY) == .Some("completed")
+        assert store.number(COMPLETED_AT_KEY) == .Some(TEST_NOW)
+        assert says(open_window(app, 520.0, 900.0), "Word Alignment")
+    } }
+}
+
+test "steps stop at the first and the last" {
+    let app = new_app(.SafariWalkthrough)
+    assert apply(mut app, .PreviousStep).len() == 0 && app.step == 0
+    app.step = 3
+    assert apply(mut app, .NextStep).len() == 0 && app.step == 3
+}
+
+test "a replay starts at step 1, is counted, and changes nothing else that's saved" {
+    provide { MacSettings } { in_empty_store(c"blood-window-test.replay-flow") { store =>
+        let app = new_app(.Completed)
+        store.set_seconds(COMPLETED_AT_KEY, 5.0)
+        app.step = 3
+        send(mut app, store, .Replay)
+        assert app.step == 0 && store.whole_number(REPLAYS_KEY) == .Some(1)
+        assert says(open_window(app, 520.0, 900.0), "Step 1 of 4")
+        send(mut app, store, .NextStep)
+        assert app.step == 1 && store.whole_number(LAST_STEP_KEY) is .None
+        send(mut app, store, .FinishWalkthrough)
+        assert store.number(COMPLETED_AT_KEY) == .Some(5.0)
+        assert says(open_window(app, 520.0, 900.0), "Word Alignment")
+    } }
+}
+
+test "the Safari button asks to open Safari's settings" {
+    let app = new_app(.EnableExtension)
+    let effects = apply(mut app, .OpenSafari)
+    assert effects.len() == 1 && effects[0] == .OpenSafari
+}
+
+test "a Safari error shows an alert that OK closes" {
+    let app = new_app(.EnableExtension)
+    assert !says(open_window(app, 520.0, 900.0), "Unable to Open Settings")
+    show_safari_error(mut app, "No such extension.")
+    let window = open_window(app, 520.0, 900.0)
+    assert says(window, "Unable to Open Settings")
+    assert says(window, "Could not open Safari settings: No such extension.")
+    press(mut window, mut app, "OK", .Space)
+    assert app.safari_error is .None
+}
+
+test "an error sent from Safari's callback arrives whole" {
+    provide { std.os.Libc, Pipes } {
+        let .Some(line) = open_error_line() else { assert false; return }
+        send_error(line, "Extension not found: \"x\" → é")
+        assert receive_error(line) == "Extension not found: \"x\" → é"
+    }
+}
+
+test "Blood's layout and contrast checks find nothing on the setup and walkthrough screens" {
+    let app = new_app(.EnableExtension)
+    assert problems(app, 520.0, 900.0) == ""
+    assert problems(app, 400.0, 500.0) == ""
+    app.onboarding.phase = .SafariWalkthrough
+    for step in 0..4i64 {
+        app.step = step
+        assert problems(app, 520.0, 900.0) == ""
+        assert problems(app, 400.0, 500.0) == ""
+    }
+}
+
+test "in the smallest window, the setup screen scrolls to its last button" {
+    let app = new_app(.EnableExtension)
+    let window = open_window(app, 400.0, 500.0)
+    let done = ui.key("window").child("page").child("setup").child("done")
+    for _ in 0..3u64 { scroll_page(mut window, mut app, true); redraw(mut window, app) }
+    assert tab_to(mut window, mut app, done)
+}

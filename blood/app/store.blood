@@ -29,6 +29,7 @@ pub extern service Cocoa {
     @objc_class("NSNumber") fn number_class() -> objc.ObjcClass
     @objc_class("NSBundle") fn bundle_class() -> objc.ObjcClass
     @objc("mainBundle") fn main_bundle(class: objc.ObjcClass) -> objc.Id<NsBundle>
+    @objc("bundlePath") fn bundle_path(b: objc.Id<NsBundle>) -> objc.Id<objc.NsString>
     @objc("pathForResource:ofType:") fn resource_path(b: objc.Id<NsBundle>, name: objc.Id<objc.NsString>, kind: objc.Id<objc.NsString>) -> Option<objc.Id<objc.NsString>>
     @objc("alloc") fn alloc(class: objc.ObjcClass) -> Allocated
     @objc("initWithSuiteName:") fn init_suite(d: Allocated, name: objc.Id<objc.NsString>) -> Option<Store>
