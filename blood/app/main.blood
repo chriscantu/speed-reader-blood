@@ -1,0 +1,12 @@
+namespace speedreader
+
+const WINDOW_WIDTH: f32 = 520.0
+const WINDOW_HEIGHT: f32 = 900.0
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost } {
+        ui.app.run("SpeedReader", WINDOW_WIDTH, WINDOW_HEIGHT, 0u64, |_s, mut v: ui.View<u64>| {
+            v.text("title", "SpeedReader", ui.StyleId.none())
+        }, |mut _s, move _msg, mut _cmds| {})
+    }
+}

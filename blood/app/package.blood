@@ -1,0 +1,9 @@
+/// SpeedReader's macOS window: settings, first-run setup and the Safari walkthrough.
+Package {
+    name: "speedreader"
+    entry: "speedreader.main"
+    deps: [
+        Dep { name: "ui", allow_ffi: true },
+        Dep { name: "ui.app", allow_ffi: true },
+    ]
+}
