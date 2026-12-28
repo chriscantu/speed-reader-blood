@@ -1,7 +1,7 @@
 # Blood port experiment: design
 
 **Date:** 2026-12-28
-**Status:** Draft, waiting for approval
+**Status:** Approved 2026-12-28
 
 ## What this is and why
 

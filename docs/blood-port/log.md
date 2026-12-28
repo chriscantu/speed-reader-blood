@@ -12,6 +12,7 @@ it. The log measures "AI plus that guide", not AI working from memory.
 |---|---|---|---|---|
 | Focus letter as WebAssembly | Matched the JavaScript on 20,006 words. Original tests not run. | 1 | 0 | B1 |
 | Sample settings window | 1 new test passed | 0 | 0 | B2, B3, B4 |
+| Passing records between JavaScript and Blood | Ran as expected. No tests | 0 | 0 | None |
 
 The user ran one planned check: both prototypes worked in Safari on wikipedia.org and github.com.
 
