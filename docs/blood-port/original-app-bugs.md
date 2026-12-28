@@ -1,0 +1,39 @@
+# Bugs and issues found in the original app
+
+The Blood port copies the original app's behavior, so working on it exposes problems that were
+already there. This file lists them. They are **not** Blood problems and **not** port problems.
+
+**Policy:** the port reproduces these bugs and does not fix them. Fixing one side would make the
+"same answer as the original" comparison meaningless. Each fix is a separate decision, made in the
+original code first.
+
+**How each was confirmed**
+
+- **Ran it:** a script ran the original code and showed the wrong result.
+- **Read it:** found by reading the code. Not yet reproduced.
+
+## Bugs
+
+| # | What goes wrong | Where | Confirmed |
+|---|---|---|---|
+| 1 | Closing the reader while it plays loses your place. The position is saved under an empty address, because `close()` clears the address before the delayed save reads it. Pausing first saves correctly. | `rsvp/overlay.js`, `close()` and `_savePosition()` | Ran it |
+| 2 | Pausing highlights the wrong word in the context preview: the next word, not the one on screen. At the end of a sentence it shows the next sentence. The engine advances its position before the current word's time is up. | `rsvp/overlay.js`, `_startLoop()` and `_showContext()` | Ran the engine calls |
+| 3 | After you finish an article once, your place is no longer saved until you reopen the reader. The end-of-article code clears the address and never restores it. | `rsvp/overlay.js`, `_startLoop()` | Ran it |
+| 4 | The "Settings may be out of date" warning can't appear when the native sync fails. The sync function handles its own error, so the reply is always `{ ok: true }`. | `background.js`, `syncSettingsFromNative()` and the `sync-settings` handler | Ran it |
+| 5 | Emoji break when highlighted. `😀` is split into two invalid halves, because the code splits by UTF-16 unit and not by visible character. | `rsvp/focus-point.js`, `splitWordAtFocus()` | Ran it |
+| 6 | Sentences that end with a curly closing quote (`done.”`) get no pause, and the next word isn't treated as a sentence start. Straight quotes work. Many published articles use curly quotes. | `rsvp/word-processor.js`, `SENTENCE_END_RE` | Ran it |
+| 7 | A comma followed by a closing quote (`hello,"`) gets no pause, though a full stop in the same place does. | `rsvp/word-processor.js`, `calculateDelay()` | Ran it |
+| 8 | Left and right arrow keys can't move the reading-position slider. The code checks whether the slider has focus, but the closed shadow root hides that, so the keys always jump by sentence. | `rsvp/overlay.js`, `_boundKeyHandler` | Read it |
+| 9 | On macOS, the "Settings Sync Unavailable" message gives the iOS path (Settings → Apps → SpeedReader). | `Views/SettingsView.swift` | Read it |
+
+## Questions, not clear bugs
+
+| # | Behavior | Where | Confirmed |
+|---|---|---|---|
+| Q1 | With 2 or 3 words per flash, the punctuation pause multiplies the whole group's time, not just the last word's. Three words at 300 wpm take 900 ms, not 700 ms. | `rsvp/state-machine.js`, `tick()` | Ran it |
+| Q2 | Closing punctuation before a quote shifts the focus letter: `cat.` highlights `c`, `cat."` highlights `a`. | `rsvp/focus-point.js` | Ran it |
+| Q3 | Abbreviations such as `Dr.` count as the end of a sentence. | `rsvp/word-processor.js` | Ran it |
+| Q4 | Speed changes made in the reader aren't saved, but text size changes are. | `rsvp/overlay.js` | Read it |
+| Q5 | The walkthrough's sample highlights the `i` in "quick". The reader highlights the `u`. | `StylizedDiagrams/RSVPOverlayPreview.swift` | Read it |
+| Q6 | An app window that's already open doesn't show changes made in the reader until it's reopened. | `Models/Settings.swift` | Read it |
+| Q7 | The "Settings Sync Unavailable" warning may rarely appear, because macOS may not report a missing permission the way the code expects. | `Models/Settings.swift` | Suspected only |
