@@ -116,12 +116,32 @@ test "a Safari error shows an alert that OK closes" {
     assert app.safari_error is .None
 }
 
+/// Sends `messages` through a new line, and returns what the window then reads.
+fn sent_and_received(messages: Vec<str>) -> Option<str> needs { std.os.Libc, Pipes } {
+    let .Some(line) = open_error_line() else { assert false; return .None }
+    for message in messages { send_error(line, message) }
+    receive_error(line)
+}
+
 test "an error sent from Safari's callback arrives whole" {
     provide { std.os.Libc, Pipes } {
-        let .Some(line) = open_error_line() else { assert false; return }
-        send_error(line, "Extension not found: \"x\" → é")
-        assert receive_error(line) == "Extension not found: \"x\" → é"
+        assert sent_and_received(["Extension not found: \"x\" → é"]) == .Some("Extension not found: \"x\" → é")
     }
+}
+
+test "checking for an error when there is none doesn't wait" {
+    provide { std.os.Libc, Pipes } { assert sent_and_received([]) is .None }
+}
+
+test "of two errors that arrive together, the window shows the last" {
+    provide { std.os.Libc, Pipes } { assert sent_and_received(["First failure.", "Second failure."]) == .Some("Second failure.") }
+}
+
+test "an error with no text still shows an alert" {
+    provide { std.os.Libc, Pipes } { assert sent_and_received([""]) == .Some("") }
+    let app = new_app(.EnableExtension)
+    show_safari_error(mut app, "")
+    assert says(open_window(app, 520.0, 900.0), "Could not open Safari settings: Safari didn't say why.")
 }
 
 test "Blood's layout and contrast checks find nothing on the setup and walkthrough screens" {

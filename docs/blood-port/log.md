@@ -43,16 +43,16 @@ Safari's settings. It works in the real app and shares its settings with the Saf
 | Measure | Result |
 |---|---|
 | Swift unit tests translated | 71 of 87. The other 16 cover code that didn't move, iOS, or a repeat of another test |
-| Window tests in total | 115 passing: 71 translated and 44 new |
+| Window tests in total | 118 passing: 71 translated and 47 new |
 | Compile-and-fix rounds | 11 for the five pieces, 4 for the prototype and setup |
 | Test-and-fix rounds | 10 |
 | User interventions | 1, for two layout bugs |
-| Port bugs that the tests missed | 4: two layout bugs and an unnamed control, found by the user, and Page Down changing a slider, found by the independent review |
+| Port bugs that the tests missed | 4: two layout bugs and an unnamed control, found by the user, and Page Down changing a slider, found by the independent review. The review also found rare problems in the Safari error alert (A9) |
 | Blood problems | 14 (B6 to B19) |
-| AI problems | 4 (A5 to A8) |
+| AI problems | 5 (A5 to A9) |
 | Full build, empty cache | 4.89 seconds |
 | Build after a one-line change | 1.18 seconds |
-| Size | 1,395 lines of Blood, without tests |
+| Size | 1,434 lines of Blood, without tests |
 
 **The window was harder than the engine.** The engine needed no fixes while porting. The window needed 21
 rounds, and four bugs got past its tests. Two likely reasons: the engine had original tests that ran
@@ -165,7 +165,7 @@ The Swift tests can't run against Blood, so they were translated, which is weake
 | Settings storage | 47 of 62 | 5 | 4 | 0 | 0 | B10, B11 | None |
 | Onboarding rules | 24 of 25 | 2 | 1, a function the tests couldn't see | 0 | 0 | None | None |
 | Settings screen | None. The Swift app has no unit tests for it | 26 | 4 | 8 | 1, two layout bugs found in the real window | B12 to B15, B18 | A5 to A8 |
-| Setup screen and Safari button | None. The Swift app has only UI tests for it | 5 | 2 | 2 | 0. All user checks passed | B16, B17 | None |
+| Setup screen and Safari button | None. The Swift app has only UI tests for it | 8 | 2 | 2 | 0. All user checks passed | B16, B17 | A9 |
 | Walkthrough | None. The Swift app has only UI tests for it | 6 | 0 | 0 | 0. All user checks passed | None | None |
 
 **Build times**, in seconds, median of 3. They include Blood's UI library, which the engine doesn't use.
@@ -224,6 +224,7 @@ the real key with a slider in focus.
 | A6 | The AI shrank the preview text in proportion to its size, but San Francisco spaces small letters wider. | "the quick brown" wrapped at 96px. Only the real window showed it, because Blood's test font has even spacing |
 | A7 | The AI added Page Down to scroll the page (B12), without noticing that a focused slider also uses that key. The reading speed dropped from 250 to 100, and was saved, when someone only wanted to scroll. | Found by the independent review, not by the tests. Fixed, with a test that presses the real key |
 | A8 | The AI left the "Words per flash" buttons without a spoken name for the group, so VoiceOver doesn't say what 1, 2 and 3 are for. The Swift app names them. | Found by the user with VoiceOver. Not fixed |
+| A9 | The AI's code for receiving Safari's errors could freeze the window if macOS woke it with nothing to read, ran two errors together, and showed nothing for an error without text. | Found by the independent review, by reading and by trial. Fixed, with a test for each |
 
 ## Unclear
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
 
 // Builds a renamed copy of SpeedReader for the Blood port experiment, either with the original
-// JavaScript engine and Swift window (baseline) or with the Blood engine and window. The copy has its own bundle ID
-// and settings store, so testing can't touch the user's installed SpeedReader.
+// JavaScript engine and Swift window (baseline) or with the Blood engine and window. The copy has its
+// own bundle ID and settings store, so testing can't touch the user's installed SpeedReader.
 
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -164,13 +164,21 @@ export function assembleApp(builtApp: string, sourceDir: string, variant: Varian
   return app;
 }
 
+/** Returns null if the arguments aren't valid. */
+export function parseArguments(args: string[]): { variant: Variant; windowOnly: boolean } | null {
+  const [variant, option, ...extra] = args;
+  if (extra.length > 0 || (variant !== "baseline" && variant !== "blood")) return null;
+  if (option === undefined) return { variant, windowOnly: false };
+  return variant === "blood" && option === "--window-only" ? { variant, windowOnly: true } : null;
+}
+
 function main(): void {
-  const [variant, option] = process.argv.slice(2);
-  const windowOnly = variant === "blood" && option === "--window-only";
-  if ((variant !== "baseline" && variant !== "blood") || (option !== undefined && !windowOnly)) {
+  const options = parseArguments(process.argv.slice(2));
+  if (!options) {
     console.error("Usage: bun run scripts/build-blood-app.ts <baseline|blood> (blood also takes --window-only)");
     process.exit(1);
   }
+  const { variant, windowOnly } = options;
   if (windowOnly) {
     console.log(`Updated the window in ${replaceWindow()}`);
     return;

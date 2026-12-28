@@ -116,6 +116,8 @@ priv fn go_to_step(mut app: AppState, step: i64) -> Vec<Effect> {
     [Effect.RecordStep { step }]
 }
 
+/// `reason` is empty if Safari gave no reason, or one too long to show.
 pub fn show_safari_error(mut app: AppState, reason: str) {
-    app.safari_error = .Some("Could not open Safari settings: ${reason}")
+    let shown = if reason == "" { "Safari didn't say why." } else { reason }
+    app.safari_error = .Some("Could not open Safari settings: ${shown}")
 }

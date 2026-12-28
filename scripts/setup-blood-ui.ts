@@ -15,19 +15,19 @@ const APP_SOURCE = join(REPO_ROOT, "blood/app");
 
 const BLOOD_REPOSITORY = "https://github.com/anomalyco/blood.git";
 const BLOOD_TAG = "v0.0.25";
-const BLOOD_COMMIT = "427981f4d5a53da52eaa1f70b75170bd23c2de46";
+export const BLOOD_COMMIT = "427981f4d5a53da52eaa1f70b75170bd23c2de46";
 
-function git(args: string[]): string {
+function runGit(args: string[]): string {
   return execFileSync("git", args, { encoding: "utf-8" }).trim();
 }
 
-function downloadUiSource(): void {
-  if (!existsSync(UI_SOURCE)) {
-    git(["clone", "--quiet", "--depth", "1", "--branch", BLOOD_TAG, BLOOD_REPOSITORY, UI_SOURCE]);
+export function downloadUiSource(source: string, git: (args: string[]) => string): void {
+  if (!existsSync(source)) {
+    git(["clone", "--quiet", "--depth", "1", "--branch", BLOOD_TAG, BLOOD_REPOSITORY, source]);
   }
-  const commit = git(["-C", UI_SOURCE, "rev-parse", "HEAD"]);
+  const commit = git(["-C", source, "rev-parse", "HEAD"]);
   if (commit !== BLOOD_COMMIT) {
-    throw new Error(`${UI_SOURCE} is at ${commit}, not ${BLOOD_COMMIT}. Delete it and run this again.`);
+    throw new Error(`${source} is at ${commit}, not ${BLOOD_COMMIT}. Delete it and run this again.`);
   }
 }
 
@@ -45,6 +45,6 @@ export function assembleWorkspace(uiSource: string, appSource: string, workspace
 }
 
 if (import.meta.main) {
-  downloadUiSource();
+  downloadUiSource(UI_SOURCE, runGit);
   assembleWorkspace(UI_SOURCE, APP_SOURCE, WORKSPACE);
 }

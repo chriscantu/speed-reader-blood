@@ -40,78 +40,105 @@ fn carry_out(mut app: AppState, store: Store, effect: Effect, now: f64) needs { 
 
 fn seconds_since_1970() -> f64 needs { std.sys.Clock } { std.sys.Clock.wall().ns.to_f64() / 1.0e9 }
 
+/// Everything the window works with while it's open.
+struct Session {
+    app: AppState
+    store: Store
+    error_line: Option<ErrorLine>
+    /// Set when a key asks to scroll. The page can only move once the turn is over.
+    scroll: Option<bool> = .None
+}
+
 /// Follows the loop in the library's `ui.app.run`, which can't load fonts or scroll.
 fn run_window(store: Store, sync_available: bool) -> u8 needs { App } {
-    let app = load_state(store, sync_available)
+    let session = Session { app: load_state(store, sync_available), store, error_line: open_error_line() }
     let runner = ui.app.Runner.open<ui.app.Main, Msg>()
     defer runner.close()
-    let window = ui.app.WindowSpec { kind: .Standard { initial_size: WINDOW_SIZE, min: .Some(WINDOW_MIN_SIZE) } }
-    let error_line = open_error_line()
     let opened = false
     let clean = true
     defer { if !clean { runner.abort_turn() } }
 
     while !runner.should_exit() {
         clean = false
-        runner.sh.clear()
-        runner.sh.window_with(ui.app.MAIN, "SpeedReader", window)
-        if error_line is .Some(line) { runner.sh.fd(line.read_end, .SafariAnswered) }
-        runner.reconcile_windows()
+        declare_window(mut runner, session.error_line)
         if !opened && !runner.is_open(ui.app.MAIN) {
             clean = true
             return COULD_NOT_OPEN
         }
         if !opened {
-            with_slot(mut runner) { mut slot =>
-                app.missing_fonts = objc.with_autorelease_pool() { load_fonts(mut slot.sh) }
-            }
+            load_preview_fonts(mut runner, mut session.app)
             opened = true
         }
-        let scroll: Option<bool> = .None
-        let pump = runner.begin_pre_shell()
-        loop {
-            match move pump {
-                .Done => {
-                    if runner.is_post_route() { break }
-                    if runner.check_quit_after_step() {
-                        clean = true
-                        return 0
-                    }
-                    let quitting = runner.maybe_queue_quit()
-                    if !(quitting is .Done) {
-                        pump = move quitting
-                        continue
-                    }
-                    runner.reconcile_wakes()
-                    runner.begin_post_route()
-                    pump = runner.poll_and_begin_route()
-                }
-                .Draw { slot: _ } => {
-                    with_slot(mut runner) { mut slot => draw_app(app, mut slot.session.scene.draft) }
-                    pump = runner.after_draw()
-                }
-                .On { slot, msg } => {
-                    let commands = runner.begin_on_any(slot)
-                    for effect in apply(mut app, msg) {
-                        match effect {
-                            .ScrollPage { down } => scroll = .Some(down)
-                            .OpenSafari => objc.with_autorelease_pool() { open_safari_settings(error_line) }
-                            .ReadSafariError => if error_line is .Some(line) { show_safari_error(mut app, receive_error(line)) }
-                            _ => objc.with_autorelease_pool() { carry_out(mut app, store, effect, seconds_since_1970()) }
-                        }
-                    }
-                    pump = runner.end_on_any(slot, move commands)
-                }
-                .ShellChange { .. } => pump = .Done
-            }
-        }
-        if scroll is .Some(down) {
-            with_slot(mut runner) { mut slot => scroll_page(mut slot.session.scene, mut app, down) }
-            runner.wake_now()
-        }
+        let quit = run_turn(mut runner, mut session)
+        if !quit { scroll_if_asked(mut runner, mut session) }
         clean = true
+        if quit { return 0 }
     }
     0
+}
+
+fn declare_window(mut runner: ui.app.Runner<ui.app.Main, Msg>, error_line: Option<ErrorLine>) needs { ui.WindowHost } {
+    let window = ui.app.WindowSpec { kind: .Standard { initial_size: WINDOW_SIZE, min: .Some(WINDOW_MIN_SIZE) } }
+    runner.sh.clear()
+    runner.sh.window_with(ui.app.MAIN, "SpeedReader", window)
+    if error_line is .Some(line) { runner.sh.fd(line.read_end, .SafariAnswered) }
+    runner.reconcile_windows()
+}
+
+fn load_preview_fonts(mut runner: ui.app.Runner<ui.app.Main, Msg>, mut app: AppState) needs { App } {
+    with_slot(mut runner) { mut slot =>
+        app.missing_fonts = objc.with_autorelease_pool() { load_fonts(mut slot.sh) }
+    }
+}
+
+/// Handles everything that's waiting, then draws. Returns true if the app should quit.
+fn run_turn(mut runner: ui.app.Runner<ui.app.Main, Msg>, mut session: Session) -> bool needs { App } {
+    let pump = runner.begin_pre_shell()
+    loop {
+        match move pump {
+            .Done => {
+                if runner.is_post_route() { return false }
+                if runner.check_quit_after_step() { return true }
+                let quitting = runner.maybe_queue_quit()
+                if !(quitting is .Done) {
+                    pump = move quitting
+                    continue
+                }
+                runner.reconcile_wakes()
+                runner.begin_post_route()
+                pump = runner.poll_and_begin_route()
+            }
+            .Draw { slot: _ } => {
+                with_slot(mut runner) { mut slot => draw_app(session.app, mut slot.session.scene.draft) }
+                pump = runner.after_draw()
+            }
+            .On { slot, msg } => {
+                let commands = runner.begin_on_any(slot)
+                for effect in apply(mut session.app, msg) { handle(mut session, effect) }
+                pump = runner.end_on_any(slot, move commands)
+            }
+            .ShellChange { .. } => pump = .Done
+        }
+    }
+}
+
+fn handle(mut session: Session, effect: Effect) needs { App } {
+    match effect {
+        .ScrollPage { down } => session.scroll = .Some(down)
+        .OpenSafari => objc.with_autorelease_pool() { open_safari_settings(session.error_line) }
+        .ReadSafariError => {
+            let .Some(line) = session.error_line else { return }
+            if receive_error(line) is .Some(reason) { show_safari_error(mut session.app, reason) }
+        }
+        _ => objc.with_autorelease_pool() { carry_out(mut session.app, session.store, effect, seconds_since_1970()) }
+    }
+}
+
+fn scroll_if_asked(mut runner: ui.app.Runner<ui.app.Main, Msg>, mut session: Session) needs { ui.WindowHost } {
+    let .Some(down) = session.scroll else { return }
+    session.scroll = .None
+    with_slot(mut runner) { mut slot => scroll_page(mut slot.session.scene, mut session.app, down) }
+    runner.wake_now()
 }
 
 /// The app has one window, so its slot is always the first.

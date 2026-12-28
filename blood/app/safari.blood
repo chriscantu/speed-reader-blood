@@ -26,27 +26,37 @@ pub bundle SafariCalls = {
     Safari, Pipes, std.os.Libc, objc.BlockSys, objc.DarwinBlockRuntime
 }
 
+/// Each message ends with a zero byte, so messages that arrive together stay apart. Reading never waits,
+/// because a wait would freeze the window.
+///
 /// `None` if macOS has no room for another pipe. Safari's errors then go unseen, but its settings still open.
-pub fn open_error_line() -> Option<ErrorLine> needs { Pipes } {
+pub fn open_error_line() -> Option<ErrorLine> needs { Pipes, std.os.Libc } {
     let line = ErrorLine { read_end: 0, write_end: 0 }
     try {
         let _ = Pipes.pipe(mut line)?
+        let _ = std.os.Libc.fcntl(line.read_end, std.os.F_SETFL, std.os.O_NONBLOCK)?
         .Some(line)
     } catch { std.os.Errno { .. } => .None }
 }
 
 /// Runs on Safari's thread. If the write fails, there's nowhere left to report it.
 fn send_error(line: ErrorLine, message: str) needs { std.os.Libc } {
-    try { std.os.write_raw_all(line.write_end, std.bytes.of_str(message).view_of())? } catch { std.os.Errno { .. } => () }
+    let bytes = std.bytes.of_str(message)
+    bytes.push(0)
+    try { std.os.write_raw_all(line.write_end, bytes.view_of())? } catch { std.os.Errno { .. } => () }
 }
 
-/// Call only when the line has something to read, because it waits otherwise.
-pub fn receive_error(line: ErrorLine) -> str needs { std.os.Libc } {
-    let bytes: [u8; 1024] = [0; 1024]
+/// The last error that has arrived, or `None` if there isn't one.
+pub fn receive_error(line: ErrorLine) -> Option<str> needs { std.os.Libc } {
+    let bytes: [u8; 4096] = [0; 4096]
     try {
-        let count = std.os.Libc.read(line.read_end, mut bytes)?
-        std.text.from_utf8_lossy(bytes[0..count.to_u64()])
-    } catch { std.os.Errno { .. } => "unknown error" }
+        let count = std.os.Libc.read(line.read_end, mut bytes)?.to_u64()
+        if count == 0 { return .None }
+        let end = count - 1
+        let start = end
+        while start > 0 && bytes[start - 1] != 0 { start -= 1 }
+        .Some(std.text.from_utf8_lossy(bytes[start..end]))
+    } catch { std.os.Errno { .. } => .None }
 }
 
 pub fn open_safari_settings(line: Option<ErrorLine>) needs { SafariCalls, Cocoa, objc.AutoreleasePool } {
@@ -64,6 +74,6 @@ fn report(error: NsError, line: ErrorLine) needs { Safari, std.os.Libc, Cocoa, o
         let description = Safari.describe(error)
         defer objc.end_autoreleased(move description)
         let bytes: [u8; 1024] = [0; 1024]
-        send_error(line, copied_text(description, mut bytes) ?? "unknown error")
+        send_error(line, copied_text(description, mut bytes) ?? "")
     }
 }
