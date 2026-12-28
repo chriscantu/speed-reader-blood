@@ -27,6 +27,27 @@ jobs:
       - name: Unit tests
         run: bun test tests/js/*.test.js
 
+  blood-engine:
+    name: Blood Engine
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+
+      # Pinned to the commit of the v0.0.25 tag so the setup step can't change unexpectedly.
+      - uses: anomalyco/blood/.github/actions/setup-blood@427981f4d5a53da52eaa1f70b75170bd23c2de46
+        with:
+          version: 0.0.25
+
+      # Blood needs wasm-ld, which lld provides, to build WebAssembly.
+      - run: sudo apt-get update && sudo apt-get install -y lld
+
+      - run: bun install
+
+      - name: Build and test
+        run: make test-blood
+
   swift-lint:
     name: SwiftLint
     runs-on: ubuntu-latest
