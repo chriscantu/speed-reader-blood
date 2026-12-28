@@ -129,7 +129,7 @@ The Swift tests can't run against Blood, so they were translated, which is weake
 |---|---|---|---|---|---|---|---|
 | Settings storage | 47 of 62 | 5 | 4 | 0 | 0 | B10, B11 | None |
 | Onboarding rules | 24 of 25 | 2 | 1, a function the tests couldn't see | 0 | 0 | None | None |
-| Settings screen | None. The Swift app has no unit tests for it | 22 | 4 | 6 | 0 so far; the user hasn't checked it yet | B12 to B14 | A5 |
+| Settings screen | None. The Swift app has no unit tests for it | 24 | 4 | 7 | 1, two layout bugs found in the real window | B12 to B15 | A5, A6 |
 
 **Build times**, in seconds, median of 3. They include Blood's UI library, which the engine doesn't use.
 
@@ -161,6 +161,7 @@ VoiceOver. Every break was caught.
 | B12 | In Blood's UI library, Tab reaches only the controls that are on screen, and no key scrolls the page. In a short window, a keyboard user can't reach the lower controls. | Added Page Up and Page Down, which scroll the page so Tab can reach the rest |
 | B13 | Blood's layout check reports problems in correct screens: the library's own icon buttons (the hidden label counts as bad padding), and any page that scrolls to the window's edge. | The tests skip those two reports |
 | B14 | `ui.app.run`, the simple way to open a window, can't load fonts. | The app has its own copy of the library's 50-line window loop |
+| B15 | Blood's UI library draws the page behind the window's title bar and hides the title, and nothing in its test window shows this. | "Reading Speed" appeared under the window buttons. The app now draws its own title bar area |
 
 ## AI problems
 
@@ -171,6 +172,7 @@ VoiceOver. Every break was caught.
 | A3 | The AI's first check that the original tests really run against Blood would have passed even without the redirect. Found by running it without the redirect on purpose. | Fixed before any result relied on it |
 | A4 | The check before each Safari run could pass with two test apps on, so results from the original could have counted as Blood's. Found by the independent review. | Fixed before any result relied on it |
 | A5 | Several of the AI's screen tests were wrong at first: they matched "Words per minute, lower" when looking for "Words per minute", and assumed focusing a control scrolls to it. | Extra test rounds. The second led to finding B12 |
+| A6 | The AI shrank the preview text in proportion to its size, but San Francisco spaces small letters wider. | "the quick brown" wrapped at 96px. Only the real window showed it, because Blood's test font has even spacing |
 
 ## Unclear
 

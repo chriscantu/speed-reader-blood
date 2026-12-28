@@ -98,9 +98,28 @@ test "the preview shows as many words as each flash" {
 }
 
 test "the preview shrinks long text, but never below 0.3 of its size" {
-    assert fitted_size(42.0, 200.0, 400.0) == 42.0
-    assert fitted_size(96.0, 800.0, 400.0) == 48.0
-    assert (fitted_size(96.0, 8000.0, 400.0) - 28.8).abs() < 0.001
+    assert fitted_size(42.0, 400.0, |size| size * 5.0) == 42.0
+    assert fitted_size(96.0, 400.0, |size| size * 10.0) == 40.0
+    assert (fitted_size(96.0, 400.0, |size| size * 80.0) - 28.8).abs() < 0.001
+}
+
+/// San Francisco spaces smaller letters wider, which wrapped "the quick brown" onto two lines at 96px.
+fn width_with_wider_spacing(size: f32) -> f32 { size * 6.6 + 12.0 }
+
+test "the preview still fits when smaller letters are spaced wider" {
+    let size = fitted_size(96.0, 440.0, |s| width_with_wider_spacing(s))
+    assert width_with_wider_spacing(size) <= 440.0
+}
+
+test "the page stays below the window buttons, even when scrolled" {
+    let app = ready_app()
+    let window = open_window(app, 400.0, 500.0)
+    scroll_page(mut window, mut app, true)
+    redraw(mut window, app)
+    let .Some(at) = window.slab.shown.find(ui.key("window").child("page")) else { assert false; return }
+    let page = window.slab.shown.presented[at]
+    assert page.y == TITLE_BAR_HEIGHT && page.y + page.h == 500.0
+    assert says(window, "SpeedReader")
 }
 
 test "the preview says so when its font couldn't load" {

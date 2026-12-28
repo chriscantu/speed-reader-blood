@@ -2,6 +2,8 @@
 namespace speedreader
 
 const THEME: ui.tokens.Theme = .Dark
+/// The library draws behind the title bar, so the page has to leave room for the window buttons.
+const TITLE_BAR_HEIGHT: f32 = 32.0
 const PAGE_PAD: f32 = 24.0
 const CARD_PAD: f32 = 16.0
 const CARD_BORDER: f32 = 1.0
@@ -12,6 +14,10 @@ const PICKER_WIDTH: f32 = 210.0
 const SEGMENTS_WIDTH: f32 = 160.0
 /// Less than a full window, so the last control seen stays on screen.
 const PAGE_SCROLL_SHARE: f32 = 0.8
+/// Room left beside the words, because text that exactly fills its row can wrap.
+const PREVIEW_SLACK: f32 = 8.0
+/// A little extra, because text that only just fits can still wrap.
+const SECOND_SHRINK: f32 = 0.98
 const MIN_PREVIEW_SCALE: f32 = 0.3
 
 const WARNING_INK: u32 = 0xff9f0a
@@ -27,17 +33,27 @@ pub fn draw_settings(app: AppState, mut v: ui.View<Msg>) {
     let row_width = card_width - 2.0 * (CARD_PAD + CARD_BORDER)
     v.key(.PageUp, ui.Mods {}, .ScrollPage { down: false })
     v.key(.PageDown, ui.Mods {}, .ScrollPage { down: true })
-    v.scroll("page", ui.Box.fill()) { mut v =>
-        let page = v.style(ui.Style { pad: ui.Insets.xy(PAGE_PAD, 16.0) })
-        v.col("content", ui.Box { gap: 12.0, style: page }) { mut v =>
-            if !app.sync_available { sync_warning(mut v) }
-            section_title(mut v, "speed_title", "Reading Speed")
-            speed_card(mut v, app.settings, row_width)
-            v.text("speed_note", "Pauses briefly on periods, commas, and other punctuation for easier comprehension.", quiet_text(mut v))
-            section_title(mut v, "look_title", "Appearance")
-            appearance_card(mut v, app, row_width)
-            ui.kit.button(mut v, "replay", "How to Use in Safari", ui.kit.ButtonStyle { size: .Lg }, THEME, .Replay)
+    v.col("window", ui.Box.fill()) { mut v =>
+        title_bar(mut v)
+        v.scroll("page", ui.Box.fill()) { mut v =>
+            let page = v.style(ui.Style { pad: ui.Insets.xy(PAGE_PAD, 16.0) })
+            v.col("content", ui.Box { gap: 12.0, style: page }) { mut v =>
+                if !app.sync_available { sync_warning(mut v) }
+                section_title(mut v, "speed_title", "Reading Speed")
+                speed_card(mut v, app.settings, row_width)
+                v.text("speed_note", "Pauses briefly on periods, commas, and other punctuation for easier comprehension.", quiet_text(mut v))
+                section_title(mut v, "look_title", "Appearance")
+                appearance_card(mut v, app, row_width)
+                ui.kit.button(mut v, "replay", "How to Use in Safari", ui.kit.ButtonStyle { size: .Lg }, THEME, .Replay)
+            }
         }
+    }
+}
+
+/// The library hides the window's own title, so this draws it.
+fn title_bar(mut v: ui.View<Msg>) {
+    v.row("title_bar", ui.Box { h: .Fixed { pt: TITLE_BAR_HEIGHT }, align: .Center, justify: .Center }) { mut v =>
+        v.text("title", "SpeedReader", ink_text(mut v, 13.0, ui.FACE_SEMIBOLD, ui.Theme.dark().muted))
     }
 }
 
@@ -276,9 +292,15 @@ pub fn ReaderFont.face(font: ReaderFont) -> u8 {
 }
 
 /// The size that fits `width` into `available`, down to 0.3 of `size`, like the Swift preview.
-fn fitted_size(size: f32, width: f32, available: f32) -> f32 {
+fn fitted_size(size: f32, available: f32, width_at: |f32| -> f32) -> f32 {
+    let width = width_at(size)
     if width <= available { return size }
-    size * std.num.max(available / width, MIN_PREVIEW_SCALE)
+    let smallest = size * MIN_PREVIEW_SCALE
+    let shrunk = std.num.max(size * available / width, smallest)
+    // Some fonts space small letters wider, so check the result and shrink once more if needed.
+    let shrunk_width = width_at(shrunk)
+    if shrunk_width <= available { return shrunk }
+    std.num.max(shrunk * (available / shrunk_width) * SECOND_SHRINK, smallest)
 }
 
 /// The sample split into the text before the focus letter, the letter, and the text after it.
@@ -297,8 +319,7 @@ fn preview(mut v: ui.View<Msg>, settings: Settings, missing_fonts: Vec<ReaderFon
     let face = if missing { ui.FACE_REGULAR } else { settings.font.face() }
     let (before, focus, after) = sample_text(settings.chunk_size)
     let full_size = settings.font_size.to_f32()
-    let width = v.measure_text("${before}${focus}${after}", ui.Font.sized(full_size, face))
-    let size = fitted_size(full_size, width, row_width)
+    let size = fitted_size(full_size, row_width - PREVIEW_SLACK) { size => v.measure_text("${before}${focus}${after}", ui.Font.sized(size, face)) }
     let paper = v.style(ui.Style { pad: ui.Insets.xy(0.0, 24.0), radius: 12.0, bg: .Some(background), clip_children: true })
     v.col("preview", ui.Box { style: paper, align: .Center }) { mut v =>
         v.decorative()
