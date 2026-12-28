@@ -31,7 +31,8 @@ in the AI's sandbox (B4).
 - **How Blood does on harder code.** The engine is 377 lines of arithmetic and lists, with no files,
   network, windows or concurrency. The app window will test more of the language.
 - **Whether the full engine works in Safari.** Only the focus letter and words were tried there: 70 of 71
-  tests passed. The original has no valid Safari run yet to compare with.
+  tests passed. The original gives
+  the same 70 passes and the same failure.
 - **Whether the results repeat.** This was one AI, one attempt, on one Mac.
 
 ## Prototypes (thrown away)
@@ -81,7 +82,7 @@ that were already in the original app.
 | Piece | Compile | Blood tests | Original tests | Comparison | Safari | Original-app bugs |
 |---|---|---|---|---|---|---|
 | Focus letter | 0 | 0 | 0 | 0 | 0. Same run as the next row | 1 (bug 10) |
-| Words and delays | 0 | 0 | 0 | 0 | 0. The rebuilt app passed 70 of 71 Safari tests; the failure looks like an outdated test (Q10) | 0 |
+| Words and delays | 0 | 0 | 0 | 0 | 0. The rebuilt app passed 70 of 71 Safari tests; the one failure also happens on the original, from an outdated test (Q10) | 0 |
 | Word groups | 0 | 0 | 0 | 0 | Not run yet | 0 |
 | Number limits | 0 | 0 | 0 | 0 | Not run yet | 0 |
 | Playback | 0 | 0 | 0 | 0 | Not run yet | 0 |
