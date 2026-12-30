@@ -3,6 +3,9 @@
 **Date:** 2026-12-28
 **Status:** Approved 2026-12-28
 
+**Version note, 2026-12-29:** this design was written for Blood 0.0.25, and its results come from that
+version. The port now uses Blood 0.0.26, for both the compiler and the UI library.
+
 ## What this is and why
 
 Blood is a new programming language that AI models have seen little of. This project ports part of
