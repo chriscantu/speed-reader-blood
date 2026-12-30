@@ -1,9 +1,9 @@
 /// Opens the window, draws its screens and carries out the work they ask for.
 namespace speedreader
 
-const WINDOW_SIZE: ui.app.Size = ui.app.Size { w: 520.0, h: 900.0 }
+const WINDOW_SIZE: ui.Size = ui.Size { w: 520.0, h: 900.0 }
 /// The Swift app's minimum.
-const WINDOW_MIN_SIZE: ui.app.Size = ui.app.Size { w: 400.0, h: 500.0 }
+const WINDOW_MIN_SIZE: ui.Size = ui.Size { w: 400.0, h: 500.0 }
 /// The settings that the app and the Safari extension share.
 const SHARED_SUITE: std.ffi.CStr = c"4AKSB2RDBU.com.chriscantu.SpeedReaderBlood"
 const COULD_NOT_OPEN: u8 = 2

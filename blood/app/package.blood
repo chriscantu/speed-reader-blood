@@ -5,6 +5,7 @@ Package {
     deps: [
         Dep { name: "ui", allow_ffi: true },
         Dep { name: "ui.app", allow_ffi: true },
+        Dep { name: "ui.tokens" },
         Dep { name: "objc", allow_ffi: true },
     ]
     ffi: Ffi {
